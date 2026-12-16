@@ -8,7 +8,7 @@ public class Recete
 
     public Muayene? Muayene { get; set; }
 
-    public string ReceteNo { get; set; } = string.Empty;
+    public string ReceteKodu { get; set; } = string.Empty;
 
     public DateTime OlusturmaTarihi { get; set; } = DateTime.Now;
 
