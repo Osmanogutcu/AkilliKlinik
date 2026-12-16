@@ -1,0 +1,182 @@
+using AkilliKlinik.Data;
+using AkilliKlinik.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace AkilliKlinik.Services;
+
+public class RandevuService
+{
+    public (bool Basarili, string Mesaj, List<DateTime> OnerilenSaatler) RandevuOlustur(Randevu randevu)
+    {
+        try
+        {
+            using var context = new AppDbContext();
+
+            DateTime gunBaslangic = randevu.RandevuTarihi.Date;
+            DateTime gunBitis = gunBaslangic.AddDays(1);
+
+            var aktifRandevular = context.Randevular
+                .AsNoTracking()
+                .Where(r => r.DoktorId == randevu.DoktorId
+                            && r.Durum != RandevuDurumu.IptalEdildi
+                            && r.RandevuTarihi >= gunBaslangic
+                            && r.RandevuTarihi < gunBitis)
+                .ToList();
+
+            bool cakismaVar = aktifRandevular.Any(r =>
+                Math.Abs((r.RandevuTarihi - randevu.RandevuTarihi).TotalMinutes) < 30);
+
+            if (cakismaVar)
+            {
+                var bosSaatler = BosSaatleriHesapla(aktifRandevular, randevu.RandevuTarihi, 5);
+                string oneriMetni = bosSaatler.Any()
+                    ? $" En yakın boş saatler: {string.Join(", ", bosSaatler.Select(s => s.ToString("HH:mm")))}"
+                    : " Seçilen gün için boş saat dilimi bulunmamaktadır.";
+
+                return (false, $"Seçilen doktorun bu 30 dakikalık saat diliminde aktif bir randevusu bulunmaktadır.{oneriMetni}", bosSaatler);
+            }
+
+            randevu.Durum = RandevuDurumu.Bekliyor;
+            var repository = new Repository<Randevu>(context);
+            repository.Add(randevu);
+
+            return (true, "Randevu başarıyla oluşturuldu.", new List<DateTime>());
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Randevu oluşturulurken hata oluştu: {ex.Message}", new List<DateTime>());
+        }
+    }
+
+    public List<DateTime> EnYakinBosSaatleriBul(int doktorId, DateTime tarih, int adet = 5)
+    {
+        try
+        {
+            using var context = new AppDbContext();
+            DateTime gunBaslangic = tarih.Date;
+            DateTime gunBitis = gunBaslangic.AddDays(1);
+
+            var aktifRandevular = context.Randevular
+                .AsNoTracking()
+                .Where(r => r.DoktorId == doktorId
+                            && r.Durum != RandevuDurumu.IptalEdildi
+                            && r.RandevuTarihi >= gunBaslangic
+                            && r.RandevuTarihi < gunBitis)
+                .ToList();
+
+            return BosSaatleriHesapla(aktifRandevular, tarih, adet);
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"Boş randevu saatleri hesaplanırken hata oluştu: {ex.Message}", ex);
+        }
+    }
+
+    private List<DateTime> BosSaatleriHesapla(List<Randevu> aktifRandevular, DateTime hedefTarih, int adet)
+    {
+        var bosSaatler = new List<DateTime>();
+        DateTime mesaiBaslangic = hedefTarih.Date.AddHours(9);
+        DateTime mesaiBitis = hedefTarih.Date.AddHours(17);
+
+        for (DateTime slot = mesaiBaslangic; slot < mesaiBitis; slot = slot.AddMinutes(30))
+        {
+            bool dolu = aktifRandevular.Any(r => Math.Abs((r.RandevuTarihi - slot).TotalMinutes) < 30);
+            if (!dolu)
+            {
+                bosSaatler.Add(slot);
+            }
+        }
+
+        return bosSaatler
+            .OrderBy(s => Math.Abs((s - hedefTarih).TotalMinutes))
+            .ThenBy(s => s)
+            .Take(adet)
+            .ToList();
+    }
+
+    public (bool Basarili, string Mesaj) RandevuIptalEt(int randevuId)
+    {
+        return DurumGuncelle(randevuId, RandevuDurumu.IptalEdildi);
+    }
+
+    public (bool Basarili, string Mesaj) DurumGuncelle(int randevuId, RandevuDurumu yeniDurum)
+    {
+        try
+        {
+            using var context = new AppDbContext();
+            var randevu = context.Randevular.Find(randevuId);
+            if (randevu == null)
+            {
+                return (false, "Randevu kaydı bulunamadı.");
+            }
+
+            randevu.Durum = yeniDurum;
+            context.SaveChanges();
+            return (true, $"Randevu durumu '{yeniDurum}' olarak güncellendi.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Randevu durumu güncellenirken hata oluştu: {ex.Message}");
+        }
+    }
+
+    public List<Randevu> RandevulariFiltrele(int? doktorId = null, DateTime? tarih = null, RandevuDurumu? durum = null)
+    {
+        try
+        {
+            using var context = new AppDbContext();
+            IQueryable<Randevu> sorgu = context.Randevular
+                .Include(r => r.Hasta)
+                .Include(r => r.Doktor)
+                .Include(r => r.Muayene)
+                .AsNoTracking();
+
+            if (doktorId.HasValue)
+            {
+                sorgu = sorgu.Where(r => r.DoktorId == doktorId.Value);
+            }
+
+            if (tarih.HasValue)
+            {
+                DateTime gunBaslangic = tarih.Value.Date;
+                DateTime gunBitis = gunBaslangic.AddDays(1);
+                sorgu = sorgu.Where(r => r.RandevuTarihi >= gunBaslangic && r.RandevuTarihi < gunBitis);
+            }
+
+            if (durum.HasValue)
+            {
+                sorgu = sorgu.Where(r => r.Durum == durum.Value);
+            }
+
+            return sorgu.OrderBy(r => r.RandevuTarihi).ToList();
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"Randevular filtrelenirken hata oluştu: {ex.Message}", ex);
+        }
+    }
+
+    public List<Randevu> TumRandevulariGetir()
+    {
+        return RandevulariFiltrele();
+    }
+
+    public Randevu? IdIleGetir(int id)
+    {
+        try
+        {
+            using var context = new AppDbContext();
+            return context.Randevular
+                .Include(r => r.Hasta)
+                .Include(r => r.Doktor)
+                .Include(r => r.Muayene)
+                .AsNoTracking()
+                .FirstOrDefault(r => r.Id == id);
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"Randevu detayı getirilirken hata oluştu: {ex.Message}", ex);
+        }
+    }
+}
+
