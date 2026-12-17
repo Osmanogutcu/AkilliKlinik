@@ -14,6 +14,7 @@ public class FrmAnaEkran : Form
     private Button btnHastalar = null!;
     private Button btnRandevular = null!;
     private Button btnMuayeneRecete = null!;
+    private Button btnKullanicilar = null!;
     private Button btnCikis = null!;
     private Form? _aktifForm;
 
@@ -63,6 +64,9 @@ public class FrmAnaEkran : Form
         btnMuayeneRecete = MenuButonuOlustur("Muayene & Reçete");
         btnMuayeneRecete.Click += (_, _) => FormAc(new FrmMuayeneRecete(), "Muayene & Reçete");
 
+        btnKullanicilar = MenuButonuOlustur("Kullanıcı Yönetimi");
+        btnKullanicilar.Click += (_, _) => FormAc(new FrmKullanicilar(), "Kullanıcı Yönetimi");
+
         btnCikis = new Button
         {
             Text = "Oturumu Kapat",
@@ -82,6 +86,7 @@ public class FrmAnaEkran : Form
             Close();
         };
 
+        pnlSolMenu.Controls.Add(btnKullanicilar);
         pnlSolMenu.Controls.Add(btnMuayeneRecete);
         pnlSolMenu.Controls.Add(btnRandevular);
         pnlSolMenu.Controls.Add(btnHastalar);
@@ -168,6 +173,7 @@ public class FrmAnaEkran : Form
                 btnHastalar.Visible = true;
                 btnRandevular.Visible = true;
                 btnMuayeneRecete.Visible = true;
+                btnKullanicilar.Visible = true;
                 break;
 
             case KullaniciRolu.Sekreter:
@@ -175,6 +181,7 @@ public class FrmAnaEkran : Form
                 btnHastalar.Visible = true;
                 btnRandevular.Visible = true;
                 btnMuayeneRecete.Visible = false;
+                btnKullanicilar.Visible = false;
                 break;
 
             case KullaniciRolu.Doktor:
@@ -182,6 +189,7 @@ public class FrmAnaEkran : Form
                 btnHastalar.Visible = false;
                 btnRandevular.Visible = true;
                 btnMuayeneRecete.Visible = true;
+                btnKullanicilar.Visible = false;
                 break;
         }
     }

@@ -23,6 +23,7 @@ public class AppDbContext : DbContext
     public DbSet<Ilac> Ilaclar { get; set; }
     public DbSet<Recete> Receteler { get; set; }
     public DbSet<ReceteDetay> ReceteDetaylari { get; set; }
+    public DbSet<IslemLog> IslemLoglar { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {

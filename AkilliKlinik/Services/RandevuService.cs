@@ -6,6 +6,7 @@ namespace AkilliKlinik.Services;
 
 public class RandevuService
 {
+    private readonly AuditLogService _auditLogService = new();
     public (bool Basarili, string Mesaj, List<DateTime> OnerilenSaatler) RandevuOlustur(Randevu randevu)
     {
         try
@@ -112,6 +113,8 @@ public class RandevuService
 
             randevu.Durum = yeniDurum;
             context.SaveChanges();
+            string islemTuru = yeniDurum == RandevuDurumu.IptalEdildi ? "Randevu İptali" : "Randevu Durum Güncelleme";
+            _auditLogService.LogKaydet(islemTuru, $"Randevu Id: {randevuId} durumu '{yeniDurum}' olarak güncellendi.");
             return (true, $"Randevu durumu '{yeniDurum}' olarak güncellendi.");
         }
         catch (Exception ex)

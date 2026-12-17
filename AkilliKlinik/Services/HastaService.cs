@@ -6,6 +6,7 @@ namespace AkilliKlinik.Services;
 
 public class HastaService
 {
+    private readonly AuditLogService _auditLogService = new();
     public bool TcKimlikGecerliMi(string tcKimlik)
     {
         if (string.IsNullOrWhiteSpace(tcKimlik) || tcKimlik.Length != 11 || !tcKimlik.All(char.IsDigit))
@@ -150,8 +151,13 @@ public class HastaService
                 return (false, "Randevu kaydı bulunan bir hasta silinemez.");
             }
 
+            var hasta = context.Hastalar.Find(id);
             var repository = new Repository<Hasta>(context);
             repository.Delete(id);
+            if (hasta != null)
+            {
+                _auditLogService.LogKaydet("Hasta Silme", $"{hasta.TamAd} (TC: {hasta.TCKimlik}, Id: {id}) kaydı silindi.");
+            }
             return (true, "Hasta kaydı başarıyla silindi.");
         }
         catch (DbUpdateException ex)

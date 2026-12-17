@@ -122,6 +122,60 @@ public class KlinikAiService : IKlinikAiService
         return await IstekGonderAsync(prompt);
     }
 
+    public async Task<string> HastaBilgilendirmeNotuUretAsync(Hasta hasta, List<Ilac> secilenIlaclar, string teshis)
+    {
+        if (hasta == null)
+        {
+            return "Bilgilendirme notu oluşturmak için hasta bilgisi bulunamadı.";
+        }
+
+        if (string.IsNullOrWhiteSpace(teshis))
+        {
+            return "Hasta bilgilendirme notu için teşhis bilgisi girilmelidir.";
+        }
+
+        string ilacBilgisi = secilenIlaclar != null && secilenIlaclar.Any()
+            ? string.Join(", ", secilenIlaclar.Select(i => $"{i.Ad} ({i.EtkenMadde})"))
+            : "Reçete edilen ilaç bulunmamaktadır";
+
+        string alerjiler = string.IsNullOrWhiteSpace(hasta.Alerjiler) ? "Yok" : hasta.Alerjiler;
+        string kronik = string.IsNullOrWhiteSpace(hasta.KronikHastaliklar) ? "Yok" : hasta.KronikHastaliklar;
+
+        string prompt =
+            $"Sen bir klinik hasta bilgilendirme asistanısın. Tıbbi terimleri sadeleştirerek hastanın kolayca anlayacağı, sıcak, net ve maddeli bir Türkçe bilgilendirme notu yaz.\n" +
+            $"Hasta: {hasta.TamAd}, Yaş: {YasHesapla(hasta.DogumTarihi)}\n" +
+            $"Teşhis: {teshis}\n" +
+            $"Yazılan İlaçlar: {ilacBilgisi}\n" +
+            $"Bilinen Alerjiler: {alerjiler}\n" +
+            $"Kronik Hastalıklar: {kronik}\n" +
+            $"Notun içinde: teşhisin kısa açıklaması, ilaç kullanımında dikkat edilecek hususlar, alerji/yan etki uyarıları ve acil doktora başvurulması gereken durumlar yer alsın.";
+
+        return await IstekGonderAsync(prompt);
+    }
+
+    public async Task<string> DogalDilFiltreIsteAsync(string kullaniciCumlesi)
+    {
+        if (string.IsNullOrWhiteSpace(kullaniciCumlesi))
+        {
+            return "Lütfen randevu filtreleme için bir arama cümlesi giriniz.";
+        }
+
+        string bugun = DateTime.Today.ToString("yyyy-MM-dd");
+
+        string prompt =
+            $"Sen bir klinik randevu filtreleme ayrıştırıcısısın. Kullanıcının Türkçe doğal dil cümlesini yalnızca geçerli JSON nesnesine dönüştür ve başka hiçbir açıklama yazma.\n" +
+            $"Bugünün tarihi: {bugun}\n" +
+            $"Beklenen JSON şeması:\n" +
+            $"{{\"doktorAdi\": null, \"brans\": null, \"tarih\": null, \"durum\": null}}\n" +
+            $"Kurallar:\n" +
+            $"- tarih alanı yalnızca YYYY-MM-DD formatında veya null olmalı (bugün={bugun}, yarın={DateTime.Today.AddDays(1):yyyy-MM-dd}).\n" +
+            $"- durum alanı yalnızca 'Bekliyor', 'Muayenede', 'Tamamlandi', 'IptalEdildi' veya null olmalı.\n" +
+            $"- Belirtilmeyen alanlar null bırakılmalı.\n" +
+            $"Kullanıcı cümlesi: {kullaniciCumlesi}";
+
+        return await IstekGonderAsync(prompt);
+    }
+
     private async Task<string> IstekGonderAsync(string prompt)
     {
         if (string.Equals(_provider, "Gemini", StringComparison.OrdinalIgnoreCase))

@@ -7,6 +7,7 @@ namespace AkilliKlinik.Services;
 
 public class MuayeneReceteService
 {
+    private readonly AuditLogService _auditLogService = new();
     public string AlerjiKontroluYap(Hasta hasta, IEnumerable<Ilac> secilenIlaclar)
     {
         if (hasta == null || string.IsNullOrWhiteSpace(hasta.Alerjiler) || secilenIlaclar == null)
@@ -103,6 +104,15 @@ public class MuayeneReceteService
             context.SaveChanges();
 
             transaction.Commit();
+
+            if (olusturulanRecete != null)
+            {
+                _auditLogService.LogKaydet("Reçete Oluşturma", $"Muayene Id: {muayene.Id}, Randevu Id: {muayene.RandevuId}, Reçete Kodu: {olusturulanRecete.ReceteKodu}, İlaç Sayısı: {receteDetaylari!.Count}");
+            }
+            else
+            {
+                _auditLogService.LogKaydet("Muayene Kaydı", $"Muayene Id: {muayene.Id}, Randevu Id: {muayene.RandevuId}, Teşhis: {muayene.Teshis}");
+            }
 
             string mesaj = olusturulanRecete != null
                 ? $"Muayene ve reçete başarıyla kaydedildi. Reçete Kodu: {olusturulanRecete.ReceteKodu}"

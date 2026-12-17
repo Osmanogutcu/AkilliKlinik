@@ -8,6 +8,7 @@ public class FrmLogin : Form
     private TextBox txtKullaniciAdi = null!;
     private TextBox txtSifre = null!;
     private Button btnGiris = null!;
+    private Button btnKayitOl = null!;
     private Button btnIptal = null!;
     private Label lblDurum = null!;
 
@@ -23,7 +24,7 @@ public class FrmLogin : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(400, 290);
+        ClientSize = new Size(420, 310);
         BackColor = Color.FromArgb(245, 247, 250);
         Font = new Font("Segoe UI", 10F);
 
@@ -35,7 +36,7 @@ public class FrmLogin : Form
             AutoSize = false,
             TextAlign = ContentAlignment.MiddleCenter,
             Location = new Point(20, 20),
-            Size = new Size(360, 35)
+            Size = new Size(380, 35)
         };
 
         var lblKullanici = new Label
@@ -48,7 +49,7 @@ public class FrmLogin : Form
         txtKullaniciAdi = new TextBox
         {
             Location = new Point(155, 72),
-            Size = new Size(200, 28)
+            Size = new Size(220, 28)
         };
 
         var lblSifre = new Label
@@ -61,7 +62,7 @@ public class FrmLogin : Form
         txtSifre = new TextBox
         {
             Location = new Point(155, 117),
-            Size = new Size(200, 28),
+            Size = new Size(220, 28),
             UseSystemPasswordChar = true
         };
 
@@ -70,26 +71,37 @@ public class FrmLogin : Form
             Text = string.Empty,
             ForeColor = Color.Firebrick,
             Location = new Point(40, 158),
-            Size = new Size(315, 36),
+            Size = new Size(335, 36),
             TextAlign = ContentAlignment.MiddleCenter
         };
 
         btnGiris = new Button
         {
             Text = "Giriş Yap",
-            Location = new Point(155, 208),
-            Size = new Size(95, 36),
+            Location = new Point(40, 210),
+            Size = new Size(105, 36),
             BackColor = Color.FromArgb(26, 82, 118),
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat
         };
         btnGiris.Click += BtnGiris_Click;
 
+        btnKayitOl = new Button
+        {
+            Text = "Kayıt Ol",
+            Location = new Point(155, 210),
+            Size = new Size(105, 36),
+            BackColor = Color.FromArgb(39, 174, 96),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat
+        };
+        btnKayitOl.Click += BtnKayitOl_Click;
+
         btnIptal = new Button
         {
             Text = "Çıkış",
-            Location = new Point(260, 208),
-            Size = new Size(95, 36),
+            Location = new Point(270, 210),
+            Size = new Size(105, 36),
             BackColor = Color.FromArgb(149, 165, 166),
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat
@@ -109,6 +121,7 @@ public class FrmLogin : Form
             txtSifre,
             lblDurum,
             btnGiris,
+            btnKayitOl,
             btnIptal
         });
 
@@ -130,5 +143,15 @@ public class FrmLogin : Form
         DialogResult = DialogResult.OK;
         Close();
     }
-}
 
+    private void BtnKayitOl_Click(object? sender, EventArgs e)
+    {
+        using var kayitForm = new FrmKayitOl();
+        if (kayitForm.ShowDialog(this) == DialogResult.OK)
+        {
+            txtKullaniciAdi.Text = kayitForm.OlusturulanKullaniciAdi;
+            txtSifre.Clear();
+            txtSifre.Focus();
+        }
+    }
+}

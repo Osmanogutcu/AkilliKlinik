@@ -6,6 +6,8 @@ namespace AkilliKlinik.Services;
 
 public class AuthService
 {
+    private readonly AuditLogService _auditLogService = new();
+
     public static Kullanici? AktifKullanici { get; private set; }
 
     public (bool Basarili, string Mesaj, Kullanici? Kullanici) GirisYap(string kullaniciAdi, string sifre)
@@ -20,15 +22,21 @@ public class AuthService
             using var context = new AppDbContext();
             var kullanici = context.Kullanicilar
                 .Include(k => k.Doktor)
-                .AsNoTracking()
-                .FirstOrDefault(k => k.KullaniciAdi == kullaniciAdi.Trim() && k.Sifre == sifre);
+                .FirstOrDefault(k => k.KullaniciAdi == kullaniciAdi.Trim());
 
-            if (kullanici == null)
+            if (kullanici == null || !PasswordHelper.VerifyPassword(sifre, kullanici.Sifre))
             {
                 return (false, "Kullanıcı adı veya şifre hatalı.", null);
             }
 
+            if (!PasswordHelper.IsHashed(kullanici.Sifre))
+            {
+                kullanici.Sifre = PasswordHelper.HashPassword(sifre);
+                context.SaveChanges();
+            }
+
             AktifKullanici = kullanici;
+            _auditLogService.LogKaydet("Giriş", $"'{kullanici.KullaniciAdi}' kullanıcısı sisteme giriş yaptı.");
             return (true, "Giriş başarılı.", kullanici);
         }
         catch (Exception ex)
@@ -42,4 +50,3 @@ public class AuthService
         AktifKullanici = null;
     }
 }
-
