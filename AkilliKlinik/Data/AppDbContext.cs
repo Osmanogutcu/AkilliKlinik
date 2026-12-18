@@ -229,6 +229,81 @@ public class AppDbContext : DbContext
                 DoktorId = 1
             }
         );
+
+        modelBuilder.Entity<Randevu>().HasData(
+            new Randevu
+            {
+                Id = 101,
+                HastaId = 4,
+                DoktorId = 1,
+                RandevuTarihi = new DateTime(2026, 12, 20, 10, 0, 0),
+                Sikayet = "Tansiyon yükselmesi ve baş ağrısı",
+                Durum = RandevuDurumu.Tamamlandi
+            },
+            new Randevu
+            {
+                Id = 102,
+                HastaId = 4,
+                DoktorId = 1,
+                RandevuTarihi = new DateTime(2026, 12, 21, 10, 0, 0),
+                Sikayet = "Kontrol muayenesi ve çarpıntı",
+                Durum = RandevuDurumu.Bekliyor
+            },
+            new Randevu
+            {
+                Id = 103,
+                HastaId = 5,
+                DoktorId = 2,
+                RandevuTarihi = new DateTime(2026, 12, 21, 11, 0, 0),
+                Sikayet = "Nefes darlığı ve halsizlik",
+                Durum = RandevuDurumu.Bekliyor
+            },
+            new Randevu
+            {
+                Id = 104,
+                HastaId = 6,
+                DoktorId = 3,
+                RandevuTarihi = new DateTime(2026, 12, 21, 14, 0, 0),
+                Sikayet = "Tekrarlayan migren atağı",
+                Durum = RandevuDurumu.Muayenede
+            }
+        );
+
+        modelBuilder.Entity<Muayene>().HasData(
+            new Muayene
+            {
+                Id = 101,
+                RandevuId = 101,
+                TaniKodu = "I10",
+                Teshis = "Esansiyel (primer) hipertansiyon",
+                DoktorNotu = "Tuz kısıtlaması ve günlük tansiyon takibi önerildi.",
+                MuayeneTarihi = new DateTime(2026, 12, 20, 10, 20, 0)
+            }
+        );
+
+        modelBuilder.Entity<Recete>().HasData(
+            new Recete
+            {
+                Id = 101,
+                MuayeneId = 101,
+                ReceteKodu = "RCT-20261220-DEMO01",
+                OlusturmaTarihi = new DateTime(2026, 12, 20, 10, 25, 0),
+                Aciklama = "Baş ağrısı durumunda tok karnına alınacak."
+            }
+        );
+
+        modelBuilder.Entity<ReceteDetay>().HasData(
+            new ReceteDetay
+            {
+                Id = 101,
+                ReceteId = 101,
+                IlacId = 2,
+                Doz = "2x1",
+                KullanimSekli = "Tok karnına",
+                Adet = 1,
+                SureGun = 5
+            }
+        );
     }
 }
 

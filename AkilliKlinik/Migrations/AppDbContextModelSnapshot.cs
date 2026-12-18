@@ -247,6 +247,17 @@ namespace AkilliKlinik.Migrations
                         .IsUnique();
 
                     b.ToTable("Muayeneler");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 101,
+                            DoktorNotu = "Tuz kısıtlaması ve günlük tansiyon takibi önerildi.",
+                            MuayeneTarihi = new DateTime(2026, 12, 20, 10, 20, 0, 0, DateTimeKind.Unspecified),
+                            RandevuId = 101,
+                            TaniKodu = "I10",
+                            Teshis = "Esansiyel (primer) hipertansiyon"
+                        });
                 });
 
             modelBuilder.Entity("AkilliKlinik.Entities.Randevu", b =>
@@ -279,6 +290,44 @@ namespace AkilliKlinik.Migrations
                     b.HasIndex("HastaId");
 
                     b.ToTable("Randevular");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 101,
+                            DoktorId = 1,
+                            Durum = 2,
+                            HastaId = 4,
+                            RandevuTarihi = new DateTime(2026, 12, 20, 10, 0, 0, 0, DateTimeKind.Unspecified),
+                            Sikayet = "Tansiyon yükselmesi ve baş ağrısı"
+                        },
+                        new
+                        {
+                            Id = 102,
+                            DoktorId = 1,
+                            Durum = 0,
+                            HastaId = 4,
+                            RandevuTarihi = new DateTime(2026, 12, 21, 10, 0, 0, 0, DateTimeKind.Unspecified),
+                            Sikayet = "Kontrol muayenesi ve çarpıntı"
+                        },
+                        new
+                        {
+                            Id = 103,
+                            DoktorId = 2,
+                            Durum = 0,
+                            HastaId = 5,
+                            RandevuTarihi = new DateTime(2026, 12, 21, 11, 0, 0, 0, DateTimeKind.Unspecified),
+                            Sikayet = "Nefes darlığı ve halsizlik"
+                        },
+                        new
+                        {
+                            Id = 104,
+                            DoktorId = 3,
+                            Durum = 1,
+                            HastaId = 6,
+                            RandevuTarihi = new DateTime(2026, 12, 21, 14, 0, 0, 0, DateTimeKind.Unspecified),
+                            Sikayet = "Tekrarlayan migren atağı"
+                        });
                 });
 
             modelBuilder.Entity("AkilliKlinik.Entities.Recete", b =>
@@ -310,6 +359,16 @@ namespace AkilliKlinik.Migrations
                         .IsUnique();
 
                     b.ToTable("Receteler");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 101,
+                            Aciklama = "Baş ağrısı durumunda tok karnına alınacak.",
+                            MuayeneId = 101,
+                            OlusturmaTarihi = new DateTime(2026, 12, 20, 10, 25, 0, 0, DateTimeKind.Unspecified),
+                            ReceteKodu = "RCT-20261220-DEMO01"
+                        });
                 });
 
             modelBuilder.Entity("AkilliKlinik.Entities.ReceteDetay", b =>
@@ -347,6 +406,18 @@ namespace AkilliKlinik.Migrations
                     b.HasIndex("ReceteId");
 
                     b.ToTable("ReceteDetaylari");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 101,
+                            Adet = 1,
+                            Doz = "2x1",
+                            IlacId = 2,
+                            KullanimSekli = "Tok karnına",
+                            ReceteId = 101,
+                            SureGun = 5
+                        });
                 });
 
             modelBuilder.Entity("AkilliKlinik.Entities.Doktor", b =>
