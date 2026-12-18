@@ -156,32 +156,49 @@ public class FrmKayitOl : Form
 
     private void BtnKayitOl_Click(object? sender, EventArgs e)
     {
-        lblDurum.Text = string.Empty;
-        var rol = (KullaniciRolu)cmbRol.SelectedItem!;
-
-        var kullanici = new Kullanici
+        try
         {
-            KullaniciAdi = txtKullaniciAdi.Text.Trim(),
-            Sifre = txtSifre.Text,
-            Rol = rol,
-            DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
-                ? Convert.ToInt32(cmbDoktor.SelectedValue)
-                : null
-        };
+            lblDurum.Text = string.Empty;
+            if (cmbRol.SelectedItem is not KullaniciRolu rol)
+            {
+                lblDurum.Text = "Lütfen bir rol seçiniz.";
+                return;
+            }
 
-        var sonuc = _kullaniciService.Ekle(kullanici, txtSifreTekrar.Text);
-        if (!sonuc.Basarili)
-        {
-            lblDurum.Text = sonuc.Mesaj;
-            return;
+            if (rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue == null)
+            {
+                lblDurum.Text = "Sistemde seçilebilir doktor kaydı bulunmamaktadır.";
+                return;
+            }
+
+            var kullanici = new Kullanici
+            {
+                KullaniciAdi = txtKullaniciAdi.Text.Trim(),
+                Sifre = txtSifre.Text,
+                Rol = rol,
+                DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
+                    ? Convert.ToInt32(cmbDoktor.SelectedValue)
+                    : null
+            };
+
+            var sonuc = _kullaniciService.Ekle(kullanici, txtSifreTekrar.Text);
+            if (!sonuc.Basarili)
+            {
+                lblDurum.Text = sonuc.Mesaj;
+                return;
+            }
+
+            MessageBox.Show("Hesabınız başarıyla oluşturuldu. Giriş yapabilirsiniz.", "Kayıt Başarılı",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+            OlusturulanKullaniciAdi = kullanici.KullaniciAdi;
+            DialogResult = DialogResult.OK;
+            Close();
         }
-
-        MessageBox.Show("Hesabınız başarıyla oluşturuldu. Giriş yapabilirsiniz.", "Kayıt Başarılı",
-            MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-        OlusturulanKullaniciAdi = kullanici.KullaniciAdi;
-        DialogResult = DialogResult.OK;
-        Close();
+        catch (Exception ex)
+        {
+            lblDurum.Text = $"Kayıt işlemi sırasında hata oluştu: {ex.Message}";
+        }
     }
 }
 

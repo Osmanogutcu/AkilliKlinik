@@ -326,25 +326,32 @@ public class FrmHastalar : Form
 
     private void BtnSil_Click(object? sender, EventArgs e)
     {
-        if (!_seciliHastaId.HasValue)
+        try
         {
-            MessageBox.Show("Lütfen silmek için listeden bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (!_seciliHastaId.HasValue)
+            {
+                MessageBox.Show("Lütfen silmek için listeden bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (MessageBox.Show("Seçili hasta kaydını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            var sonuc = _hastaService.Sil(_seciliHastaId.Value);
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (sonuc.Basarili)
+            {
+                HastalariYukle();
+                FormuTemizle();
+            }
         }
-
-        if (MessageBox.Show("Seçili hasta kaydını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        catch (Exception ex)
         {
-            return;
-        }
-
-        var sonuc = _hastaService.Sil(_seciliHastaId.Value);
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-
-        if (sonuc.Basarili)
-        {
-            HastalariYukle();
-            FormuTemizle();
+            MessageBox.Show($"Silme işlemi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

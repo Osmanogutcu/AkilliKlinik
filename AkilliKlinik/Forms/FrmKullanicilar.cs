@@ -172,14 +172,21 @@ public class FrmKullanicilar : Form
 
     private void KullanicilariYukle()
     {
-        _kullanicilar = _kullaniciService.TumKullanicilariGetir();
-        dgvKullanicilar.DataSource = _kullanicilar.Select(k => new
+        try
         {
-            k.Id,
-            k.KullaniciAdi,
-            Rol = k.Rol.ToString(),
-            BagliDoktor = k.Doktor != null ? $"{k.Doktor.Unvan} {k.Doktor.TamAd}" : "-"
-        }).ToList();
+            _kullanicilar = _kullaniciService.TumKullanicilariGetir();
+            dgvKullanicilar.DataSource = _kullanicilar.Select(k => new
+            {
+                k.Id,
+                k.KullaniciAdi,
+                Rol = k.Rol.ToString(),
+                BagliDoktor = k.Doktor != null ? $"{k.Doktor.Unvan} {k.Doktor.TamAd}" : "-"
+            }).ToList();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Kullanıcılar yüklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void DoktorSecimiDurumunuGuncelle()
@@ -216,81 +223,118 @@ public class FrmKullanicilar : Form
 
     private void BtnEkle_Click(object? sender, EventArgs e)
     {
-        var rol = (KullaniciRolu)cmbRol.SelectedItem!;
-        var kullanici = new Kullanici
+        try
         {
-            KullaniciAdi = txtKullaniciAdi.Text.Trim(),
-            Sifre = txtSifre.Text,
-            Rol = rol,
-            DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
-                ? Convert.ToInt32(cmbDoktor.SelectedValue)
-                : null
-        };
+            if (cmbRol.SelectedItem is not KullaniciRolu rol)
+            {
+                MessageBox.Show("Lütfen bir rol seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        var sonuc = _kullaniciService.Ekle(kullanici, txtSifreTekrar.Text);
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            if (rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue == null)
+            {
+                MessageBox.Show("Doktor rolü için seçilebilir doktor kaydı bulunmamaktadır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        if (sonuc.Basarili)
+            var kullanici = new Kullanici
+            {
+                KullaniciAdi = txtKullaniciAdi.Text.Trim(),
+                Sifre = txtSifre.Text,
+                Rol = rol,
+                DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
+                    ? Convert.ToInt32(cmbDoktor.SelectedValue)
+                    : null
+            };
+
+            var sonuc = _kullaniciService.Ekle(kullanici, txtSifreTekrar.Text);
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (sonuc.Basarili)
+            {
+                KullanicilariYukle();
+                FormuTemizle();
+            }
+        }
+        catch (Exception ex)
         {
-            KullanicilariYukle();
-            FormuTemizle();
+            MessageBox.Show($"Kullanıcı eklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void BtnGuncelle_Click(object? sender, EventArgs e)
     {
-        if (!_seciliKullaniciId.HasValue)
+        try
         {
-            MessageBox.Show("Lütfen güncellemek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (!_seciliKullaniciId.HasValue)
+            {
+                MessageBox.Show("Lütfen güncellemek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (cmbRol.SelectedItem is not KullaniciRolu rol)
+            {
+                MessageBox.Show("Lütfen bir rol seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var kullanici = new Kullanici
+            {
+                Id = _seciliKullaniciId.Value,
+                KullaniciAdi = txtKullaniciAdi.Text.Trim(),
+                Sifre = txtSifre.Text,
+                Rol = rol,
+                DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
+                    ? Convert.ToInt32(cmbDoktor.SelectedValue)
+                    : null
+            };
+
+            var sonuc = _kullaniciService.Guncelle(kullanici, txtSifreTekrar.Text);
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (sonuc.Basarili)
+            {
+                KullanicilariYukle();
+                txtSifre.Clear();
+                txtSifreTekrar.Clear();
+            }
         }
-
-        var rol = (KullaniciRolu)cmbRol.SelectedItem!;
-        var kullanici = new Kullanici
+        catch (Exception ex)
         {
-            Id = _seciliKullaniciId.Value,
-            KullaniciAdi = txtKullaniciAdi.Text.Trim(),
-            Sifre = txtSifre.Text,
-            Rol = rol,
-            DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
-                ? Convert.ToInt32(cmbDoktor.SelectedValue)
-                : null
-        };
-
-        var sonuc = _kullaniciService.Guncelle(kullanici, txtSifreTekrar.Text);
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-
-        if (sonuc.Basarili)
-        {
-            KullanicilariYukle();
-            txtSifre.Clear();
-            txtSifreTekrar.Clear();
+            MessageBox.Show($"Kullanıcı güncellenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void BtnSil_Click(object? sender, EventArgs e)
     {
-        if (!_seciliKullaniciId.HasValue)
+        try
         {
-            MessageBox.Show("Lütfen silmek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (!_seciliKullaniciId.HasValue)
+            {
+                MessageBox.Show("Lütfen silmek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (MessageBox.Show("Seçili kullanıcı hesabını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            var sonuc = _kullaniciService.Sil(_seciliKullaniciId.Value);
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (sonuc.Basarili)
+            {
+                KullanicilariYukle();
+                FormuTemizle();
+            }
         }
-
-        if (MessageBox.Show("Seçili kullanıcı hesabını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        catch (Exception ex)
         {
-            return;
-        }
-
-        var sonuc = _kullaniciService.Sil(_seciliKullaniciId.Value);
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-
-        if (sonuc.Basarili)
-        {
-            KullanicilariYukle();
-            FormuTemizle();
+            MessageBox.Show($"Kullanıcı silinirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

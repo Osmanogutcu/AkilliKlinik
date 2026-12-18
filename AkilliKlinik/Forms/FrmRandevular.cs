@@ -273,65 +273,86 @@ public class FrmRandevular : Form
 
     private void BtnOlustur_Click(object? sender, EventArgs e)
     {
-        if (cmbHasta.SelectedValue == null || cmbDoktor.SelectedValue == null)
+        try
         {
-            MessageBox.Show("Lütfen hasta ve doktor seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (!_hastalar.Any() || !_doktorlar.Any() || cmbHasta.SelectedValue == null || cmbDoktor.SelectedValue == null)
+            {
+                MessageBox.Show("Randevu oluşturmak için sistemde en az bir hasta ve doktor seçili olmalıdır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string saatMetni = cmbSaat.SelectedItem?.ToString() ?? "09:00";
+            var saatParcalari = saatMetni.Split(':');
+            DateTime randevuTarihi = dtpTarih.Value.Date
+                .AddHours(int.Parse(saatParcalari[0]))
+                .AddMinutes(int.Parse(saatParcalari[1]));
+
+            var randevu = new Randevu
+            {
+                HastaId = Convert.ToInt32(cmbHasta.SelectedValue),
+                DoktorId = Convert.ToInt32(cmbDoktor.SelectedValue),
+                RandevuTarihi = randevuTarihi,
+                Sikayet = string.IsNullOrWhiteSpace(txtSikayet.Text) ? null : txtSikayet.Text.Trim()
+            };
+
+            var sonuc = _randevuService.RandevuOlustur(randevu);
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Çakışma Uyarısı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (sonuc.Basarili)
+            {
+                txtSikayet.Clear();
+                RandevulariYukle();
+            }
         }
-
-        string saatMetni = cmbSaat.SelectedItem?.ToString() ?? "09:00";
-        var saatParcalari = saatMetni.Split(':');
-        DateTime randevuTarihi = dtpTarih.Value.Date
-            .AddHours(int.Parse(saatParcalari[0]))
-            .AddMinutes(int.Parse(saatParcalari[1]));
-
-        var randevu = new Randevu
+        catch (Exception ex)
         {
-            HastaId = Convert.ToInt32(cmbHasta.SelectedValue),
-            DoktorId = Convert.ToInt32(cmbDoktor.SelectedValue),
-            RandevuTarihi = randevuTarihi,
-            Sikayet = string.IsNullOrWhiteSpace(txtSikayet.Text) ? null : txtSikayet.Text.Trim()
-        };
-
-        var sonuc = _randevuService.RandevuOlustur(randevu);
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Çakışma Uyarısı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-
-        if (sonuc.Basarili)
-        {
-            txtSikayet.Clear();
-            RandevulariYukle();
+            MessageBox.Show($"Randevu oluşturulurken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void BtnMuayeneyeAl_Click(object? sender, EventArgs e)
     {
-        if (dgvRandevular.CurrentRow == null || dgvRandevular.CurrentRow.Cells["Id"].Value == null)
+        try
         {
-            MessageBox.Show("Lütfen bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
+            if (dgvRandevular.CurrentRow == null || dgvRandevular.CurrentRow.Cells["Id"].Value == null)
+            {
+                MessageBox.Show("Lütfen bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        int id = Convert.ToInt32(dgvRandevular.CurrentRow.Cells["Id"].Value);
-        var sonuc = _randevuService.DurumGuncelle(id, RandevuDurumu.Muayenede);
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-        RandevulariYukle();
+            int id = Convert.ToInt32(dgvRandevular.CurrentRow.Cells["Id"].Value);
+            var sonuc = _randevuService.DurumGuncelle(id, RandevuDurumu.Muayenede);
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            RandevulariYukle();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Randevu durumu güncellenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void BtnIptalEt_Click(object? sender, EventArgs e)
     {
-        if (dgvRandevular.CurrentRow == null || dgvRandevular.CurrentRow.Cells["Id"].Value == null)
+        try
         {
-            MessageBox.Show("Lütfen iptal etmek için bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
+            if (dgvRandevular.CurrentRow == null || dgvRandevular.CurrentRow.Cells["Id"].Value == null)
+            {
+                MessageBox.Show("Lütfen iptal etmek için bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        int id = Convert.ToInt32(dgvRandevular.CurrentRow.Cells["Id"].Value);
-        var sonuc = _randevuService.RandevuIptalEt(id);
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-        RandevulariYukle();
+            int id = Convert.ToInt32(dgvRandevular.CurrentRow.Cells["Id"].Value);
+            var sonuc = _randevuService.RandevuIptalEt(id);
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            RandevulariYukle();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Randevu iptal edilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private async void BtnAiOner_Click(object? sender, EventArgs e)

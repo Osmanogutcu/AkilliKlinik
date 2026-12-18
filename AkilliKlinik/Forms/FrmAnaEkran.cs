@@ -196,21 +196,28 @@ public class FrmAnaEkran : Form
 
     private void FormAc(Form altForm, string baslik)
     {
-        if (_aktifForm != null)
+        try
         {
-            _aktifForm.Close();
-            _aktifForm.Dispose();
+            if (_aktifForm != null)
+            {
+                _aktifForm.Close();
+                _aktifForm.Dispose();
+            }
+
+            _aktifForm = altForm;
+            altForm.TopLevel = false;
+            altForm.FormBorderStyle = FormBorderStyle.None;
+            altForm.Dock = DockStyle.Fill;
+
+            pnlIcerik.Controls.Clear();
+            pnlIcerik.Controls.Add(altForm);
+            lblAktifSayfa.Text = baslik;
+            altForm.Show();
         }
-
-        _aktifForm = altForm;
-        altForm.TopLevel = false;
-        altForm.FormBorderStyle = FormBorderStyle.None;
-        altForm.Dock = DockStyle.Fill;
-
-        pnlIcerik.Controls.Clear();
-        pnlIcerik.Controls.Add(altForm);
-        lblAktifSayfa.Text = baslik;
-        altForm.Show();
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Ekran açılırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 }
 

@@ -131,17 +131,24 @@ public class FrmLogin : Form
 
     private void BtnGiris_Click(object? sender, EventArgs e)
     {
-        lblDurum.Text = string.Empty;
-        var sonuc = _authService.GirisYap(txtKullaniciAdi.Text, txtSifre.Text);
-
-        if (!sonuc.Basarili)
+        try
         {
-            lblDurum.Text = sonuc.Mesaj;
-            return;
-        }
+            lblDurum.Text = string.Empty;
+            var sonuc = _authService.GirisYap(txtKullaniciAdi.Text, txtSifre.Text);
 
-        DialogResult = DialogResult.OK;
-        Close();
+            if (!sonuc.Basarili)
+            {
+                lblDurum.Text = sonuc.Mesaj;
+                return;
+            }
+
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            lblDurum.Text = $"Giriş sırasında beklenmeyen hata oluştu: {ex.Message}";
+        }
     }
 
     private void BtnKayitOl_Click(object? sender, EventArgs e)

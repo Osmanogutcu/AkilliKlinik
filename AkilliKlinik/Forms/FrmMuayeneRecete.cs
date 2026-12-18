@@ -331,50 +331,58 @@ public class FrmMuayeneRecete : Form
 
     private void BtnIlacEkle_Click(object? sender, EventArgs e)
     {
-        if (_seciliRandevu?.Hasta == null)
+        try
         {
-            MessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
+            if (_seciliRandevu?.Hasta == null)
+            {
+                MessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        if (cmbIlac.SelectedValue == null)
-        {
-            return;
-        }
+            if (!_tumIlaclar.Any() || cmbIlac.SelectedValue == null)
+            {
+                MessageBox.Show("Sistemde eklenebilecek ilaç kaydı bulunmamaktadır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-        int ilacId = Convert.ToInt32(cmbIlac.SelectedValue);
-        var ilac = _tumIlaclar.FirstOrDefault(i => i.Id == ilacId);
-        if (ilac == null)
-        {
-            return;
-        }
-
-        string alerjiUyarisi = _muayeneReceteService.AlerjiKontroluYap(_seciliRandevu.Hasta, new[] { ilac });
-        if (!string.IsNullOrWhiteSpace(alerjiUyarisi))
-        {
-            var karar = MessageBox.Show(
-                $"{alerjiUyarisi}\n\nYine de bu ilacı reçeteye eklemek istiyor musunuz?",
-                "İlaç - Alerji Uyarısı",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning);
-
-            if (karar != DialogResult.Yes)
+            int ilacId = Convert.ToInt32(cmbIlac.SelectedValue);
+            var ilac = _tumIlaclar.FirstOrDefault(i => i.Id == ilacId);
+            if (ilac == null)
             {
                 return;
             }
+
+            string alerjiUyarisi = _muayeneReceteService.AlerjiKontroluYap(_seciliRandevu.Hasta, new[] { ilac });
+            if (!string.IsNullOrWhiteSpace(alerjiUyarisi))
+            {
+                var karar = MessageBox.Show(
+                    $"{alerjiUyarisi}\n\nYine de bu ilacı reçeteye eklemek istiyor musunuz?",
+                    "İlaç - Alerji Uyarısı",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+
+                if (karar != DialogResult.Yes)
+                {
+                    return;
+                }
+            }
+
+            _secilenDetaylar.Add(new ReceteDetay
+            {
+                IlacId = ilac.Id,
+                Ilac = ilac,
+                Doz = txtDoz.Text.Trim(),
+                KullanimSekli = txtKullanim.Text.Trim(),
+                Adet = (int)numAdet.Value,
+                SureGun = (int)numSureGun.Value
+            });
+
+            ReceteTablosunuYenile();
         }
-
-        _secilenDetaylar.Add(new ReceteDetay
+        catch (Exception ex)
         {
-            IlacId = ilac.Id,
-            Ilac = ilac,
-            Doz = txtDoz.Text.Trim(),
-            KullanimSekli = txtKullanim.Text.Trim(),
-            Adet = (int)numAdet.Value,
-            SureGun = (int)numSureGun.Value
-        });
-
-        ReceteTablosunuYenile();
+            MessageBox.Show($"İlaç eklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void BtnIlacCikar_Click(object? sender, EventArgs e)
@@ -408,37 +416,50 @@ public class FrmMuayeneRecete : Form
 
     private void BtnKaydet_Click(object? sender, EventArgs e)
     {
-        if (_seciliRandevu == null)
+        try
         {
-            MessageBox.Show("Lütfen muayene edilecek randevuyu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (_seciliRandevu == null)
+            {
+                MessageBox.Show("Lütfen muayene edilecek randevuyu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtTeshis.Text))
+            {
+                MessageBox.Show("Lütfen teşhis bilgisini giriniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var muayene = new Muayene
+            {
+                RandevuId = _seciliRandevu.Id,
+                TaniKodu = txtTaniKodu.Text.Trim(),
+                Teshis = txtTeshis.Text.Trim(),
+                DoktorNotu = string.IsNullOrWhiteSpace(txtDoktorNotu.Text) ? null : txtDoktorNotu.Text.Trim()
+            };
+
+            var sonuc = _muayeneReceteService.MuayeneVeReceteKaydet(
+                muayene,
+                _secilenDetaylar,
+                string.IsNullOrWhiteSpace(txtReceteAciklama.Text) ? null : txtReceteAciklama.Text.Trim());
+
+            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+                sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+
+            if (sonuc.Basarili)
+            {
+                txtTaniKodu.Clear();
+                txtTeshis.Clear();
+                txtDoktorNotu.Clear();
+                txtReceteAciklama.Clear();
+                _secilenDetaylar.Clear();
+                ReceteTablosunuYenile();
+                RandevulariYukle();
+            }
         }
-
-        var muayene = new Muayene
+        catch (Exception ex)
         {
-            RandevuId = _seciliRandevu.Id,
-            TaniKodu = txtTaniKodu.Text.Trim(),
-            Teshis = txtTeshis.Text.Trim(),
-            DoktorNotu = string.IsNullOrWhiteSpace(txtDoktorNotu.Text) ? null : txtDoktorNotu.Text.Trim()
-        };
-
-        var sonuc = _muayeneReceteService.MuayeneVeReceteKaydet(
-            muayene,
-            _secilenDetaylar,
-            string.IsNullOrWhiteSpace(txtReceteAciklama.Text) ? null : txtReceteAciklama.Text.Trim());
-
-        MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
-            sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-
-        if (sonuc.Basarili)
-        {
-            txtTaniKodu.Clear();
-            txtTeshis.Clear();
-            txtDoktorNotu.Clear();
-            txtReceteAciklama.Clear();
-            _secilenDetaylar.Clear();
-            ReceteTablosunuYenile();
-            RandevulariYukle();
+            MessageBox.Show($"Muayene ve reçete kaydedilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
