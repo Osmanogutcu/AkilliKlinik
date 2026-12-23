@@ -29,6 +29,7 @@ public class FrmHastalar : XtraForm
     private SimpleButton btnAiOzet = null!;
 
     private int? _seciliHastaId;
+    private int _aiIstekNo;
     private List<Hasta> _tumHastalar = new();
 
     public FrmHastalar()
@@ -192,6 +193,12 @@ public class FrmHastalar : XtraForm
             return;
         }
 
+        if (_seciliHastaId != hasta.Id)
+        {
+            _aiIstekNo++;
+            txtAiOzet.Text = string.Empty;
+        }
+
         _seciliHastaId = hasta.Id;
         txtTc.Text = hasta.TCKimlik;
         txtAd.Text = hasta.Ad;
@@ -321,6 +328,9 @@ public class FrmHastalar : XtraForm
             return;
         }
 
+        int hedefHastaId = hasta.Id;
+        int istekNo = ++_aiIstekNo;
+
         try
         {
             btnAiOzet.Enabled = false;
@@ -328,21 +338,34 @@ public class FrmHastalar : XtraForm
 
             var gecmis = _muayeneReceteService.HastaGecmisMuayeneleriniGetir(hasta.Id);
             string ozet = await _aiService.HastaGecmisiOzetleAsync(hasta, gecmis);
+
+            if (IsDisposed || istekNo != _aiIstekNo || _seciliHastaId != hedefHastaId)
+            {
+                return;
+            }
+
             txtAiOzet.Text = ozet;
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show($"AI hasta özeti alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!IsDisposed)
+            {
+                XtraMessageBox.Show($"AI hasta özeti alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
         finally
         {
-            btnAiOzet.Enabled = true;
+            if (!IsDisposed)
+            {
+                btnAiOzet.Enabled = true;
+            }
         }
     }
 
     private void FormuTemizle()
     {
         _seciliHastaId = null;
+        _aiIstekNo++;
         txtTc.Text = string.Empty;
         txtAd.Text = string.Empty;
         txtSoyad.Text = string.Empty;

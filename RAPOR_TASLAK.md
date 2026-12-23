@@ -24,7 +24,7 @@
 | **ORM & Veri Erişimi** | `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.16`), `Microsoft.EntityFrameworkCore.Tools` (`10.0.16`) | Code-First veritabanı tasarımı, LINQ sorguları, Migration yönetimi |
 | **Veritabanı** | Microsoft SQL Server (`.\SQLEXPRESS`, `AkilliKlinikDb`) | İlişkisel veri saklama, indeksleme ve transaction yönetimi |
 | **Yapılandırma** | `Microsoft.Extensions.Configuration.Json` (`10.0.16`) | `appsettings.json` üzerinden bağlantı dizesi ve AI ayarlarının okunması |
-| **Güvenlik** | `System.Security.Cryptography` (`SHA256`, `RandomNumberGenerator`, `CryptographicOperations.FixedTimeEquals`) | Tuzlanmış parola hashleme ve zamanlama saldırısına dayanıklı doğrulama |
+| **Güvenlik** | `System.Security.Cryptography` (`Rfc2898DeriveBytes.Pbkdf2`, `SHA256`, `RandomNumberGenerator`, `CryptographicOperations.FixedTimeEquals`) | 100.000 iterasyonlu PBKDF2 parola hashleme, giriş deneme kilidi, Admin onaylı hesap oluşturma ve KVKK AI anonimleştirme |
 | **Yapay Zeka Entegrasyonu** | Yerel **Ollama** (`phi3.5`) ve **Google Gemini API** (`gemini-2.5-flash`) — `HttpClient` & `System.Text.Json` | Poliklinik/ön tanı önerisi, ilaç-alerji analizi, geçmiş özeti, hasta bilgilendirme notu ve doğal dil filtreleme |
 
 ---
@@ -92,7 +92,7 @@ Projede Nesne Yönelimli Programlama (OOP) ilkeleri doğrudan alan modelleri ve 
 ### Katmanlı Mimari
 - **Entities:** Domain modelleri ve enum'lar (`RandevuDurumu`, `KullaniciRolu`).
 - **Interfaces:** Gevşek bağlılık (loose coupling) sağlayan servis ve repository arayüzleri.
-- **Data:** `AppDbContext`, Fluent API kısıtlamaları, Seed Data ve `Repository<T>`.
+- **Data:** `AppDbContext`, tekil `AppConfiguration`, Fluent API kısıtlamaları, Seed Data ve `Repository<T>`.
 - **Services:** Tüm iş kuralları (`AuthService`, `PasswordHelper`, `KullaniciService`, `HastaService`, `DoktorService`, `IlacService`, `RandevuService`, `MuayeneReceteService`, `AuditLogService`, `RaporVeriService`, `KlinikAiService`).
 - **Forms & UI Yardımcıları:** Doğrudan `AppDbContext` erişimi olmayan DevExpress `RibbonForm` / `XtraForm` ekranları, Türkçe yerelleştirme (`KlinikLocalization`), dinamik Ribbon ikon üretici (`RibbonUiHelper`) ve tablo biçimlendirme/dışa aktarım yardımcısı (`GridUiHelper`).
 - **Reports:** DevExpress `XtraReport` tabanlı QR kodlu e-reçete şablonu (`ReceteReport`) ve veri DTO sınıfları (`ReceteRaporDto`, `BransRandevuIstatistikDto`, `EnSikIlacDto`).

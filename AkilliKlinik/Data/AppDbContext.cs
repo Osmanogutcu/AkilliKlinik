@@ -30,16 +30,12 @@ public class AppDbContext : DbContext
     {
         if (!optionsBuilder.IsConfigured)
         {
-            var basePath = File.Exists(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
-                ? AppContext.BaseDirectory
-                : Directory.GetCurrentDirectory();
+            var connectionString = AppConfiguration.ConnectionString;
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException("appsettings.json içinde 'DefaultConnection' bağlantı dizesi bulunamadı.");
+            }
 
-            var configuration = new ConfigurationBuilder()
-                .SetBasePath(basePath)
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-                .Build();
-
-            var connectionString = configuration.GetConnectionString("DefaultConnection");
             optionsBuilder.UseSqlServer(connectionString);
         }
     }

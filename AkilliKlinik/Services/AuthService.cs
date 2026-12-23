@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using AkilliKlinik.Data;
 using AkilliKlinik.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -6,9 +7,15 @@ namespace AkilliKlinik.Services;
 
 public class AuthService
 {
+    private const int MaksimumBasarisizDeneme = 5;
+    private static readonly TimeSpan KilitSuresi = TimeSpan.FromMinutes(1);
+    private static readonly ConcurrentDictionary<string, (int DenemeSayisi, DateTime? KilitBitis)> _girisDenemeleri = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly AuditLogService _auditLogService = new();
 
     public static Kullanici? AktifKullanici { get; private set; }
+
+    public static bool VarsayilanSifreUyarisi { get; private set; }
 
     public (bool Basarili, string Mesaj, Kullanici? Kullanici) GirisYap(string kullaniciAdi, string sifre)
     {
@@ -19,23 +26,37 @@ public class AuthService
                 return (false, "Kullanıcı adı ve şifre boş bırakılamaz.", null);
             }
 
+            string temizAd = kullaniciAdi.Trim();
+
+            if (_girisDenemeleri.TryGetValue(temizAd, out var durum)
+                && durum.KilitBitis.HasValue
+                && durum.KilitBitis.Value > DateTime.Now)
+            {
+                int kalanSaniye = (int)Math.Ceiling((durum.KilitBitis.Value - DateTime.Now).TotalSeconds);
+                return (false, $"Çok fazla başarısız giriş denemesi. Lütfen {kalanSaniye} saniye sonra tekrar deneyiniz.", null);
+            }
+
             using var context = new AppDbContext();
             var kullanici = context.Kullanicilar
                 .Include(k => k.Doktor)
-                .FirstOrDefault(k => k.KullaniciAdi == kullaniciAdi.Trim());
+                .FirstOrDefault(k => k.KullaniciAdi == temizAd);
 
             if (kullanici == null || !PasswordHelper.VerifyPassword(sifre, kullanici.Sifre))
             {
-                _auditLogService.LogKaydet("Başarısız Giriş", $"'{kullaniciAdi.Trim()}' kullanıcı adı ile başarısız giriş denemesi yapıldı.");
+                BasarisizDenemeKaydet(temizAd);
+                _auditLogService.LogKaydet("Başarısız Giriş", $"'{temizAd}' kullanıcı adı ile başarısız giriş denemesi yapıldı.");
                 return (false, "Kullanıcı adı veya şifre hatalı.", null);
             }
 
-            if (!PasswordHelper.IsHashed(kullanici.Sifre))
+            _girisDenemeleri.TryRemove(temizAd, out _);
+
+            if (!PasswordHelper.IsStrongHash(kullanici.Sifre))
             {
                 kullanici.Sifre = PasswordHelper.HashPassword(sifre);
                 context.SaveChanges();
             }
 
+            VarsayilanSifreUyarisi = string.Equals(sifre, "1234", StringComparison.Ordinal);
             AktifKullanici = kullanici;
             _auditLogService.LogKaydet("Giriş", $"'{kullanici.KullaniciAdi}' kullanıcısı sisteme giriş yaptı.");
             return (true, "Giriş başarılı.", kullanici);
@@ -46,6 +67,38 @@ public class AuthService
         }
     }
 
+    public bool AdminKimlikDogrula(string adminKullaniciAdi, string adminSifre)
+    {
+        if (string.IsNullOrWhiteSpace(adminKullaniciAdi) || string.IsNullOrWhiteSpace(adminSifre))
+        {
+            return false;
+        }
+
+        using var context = new AppDbContext();
+        var admin = context.Kullanicilar
+            .AsNoTracking()
+            .FirstOrDefault(k => k.KullaniciAdi == adminKullaniciAdi.Trim() && k.Rol == KullaniciRolu.Admin);
+
+        return admin != null && PasswordHelper.VerifyPassword(adminSifre, admin.Sifre);
+    }
+
+    private static void BasarisizDenemeKaydet(string kullaniciAdi)
+    {
+        _girisDenemeleri.AddOrUpdate(
+            kullaniciAdi,
+            _ => (1, null),
+            (_, mevcut) =>
+            {
+                int yeniSayi = mevcut.DenemeSayisi + 1;
+                if (yeniSayi >= MaksimumBasarisizDeneme)
+                {
+                    return (0, DateTime.Now.Add(KilitSuresi));
+                }
+
+                return (yeniSayi, null);
+            });
+    }
+
     public static void CikisYap()
     {
         if (AktifKullanici != null)
@@ -54,5 +107,6 @@ public class AuthService
         }
 
         AktifKullanici = null;
+        VarsayilanSifreUyarisi = false;
     }
 }

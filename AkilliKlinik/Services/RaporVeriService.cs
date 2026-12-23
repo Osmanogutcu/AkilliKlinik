@@ -63,14 +63,24 @@ public class RaporVeriService : IRaporVeriService
         }
     }
 
-    public List<BransRandevuIstatistikDto> BransBazliRandevuSayilariGetir(DateTime? baslangic = null, DateTime? bitis = null)
+    public List<BransRandevuIstatistikDto> BransBazliRandevuSayilariGetir(DateTime? baslangic = null, DateTime? bitis = null, int? doktorId = null)
     {
         try
         {
+            if (doktorId.HasValue && doktorId.Value <= 0)
+            {
+                return new List<BransRandevuIstatistikDto>();
+            }
+
             using var context = new AppDbContext();
             IQueryable<Randevu> sorgu = context.Randevular
                 .Include(r => r.Doktor)
                 .AsNoTracking();
+
+            if (doktorId.HasValue)
+            {
+                sorgu = sorgu.Where(r => r.DoktorId == doktorId.Value);
+            }
 
             if (baslangic.HasValue)
             {
@@ -108,20 +118,30 @@ public class RaporVeriService : IRaporVeriService
         }
     }
 
-    public List<EnSikIlacDto> EnSikYazilanIlaclariGetir(int adet = 10)
+    public List<EnSikIlacDto> EnSikYazilanIlaclariGetir(int adet = 10, int? doktorId = null)
     {
         try
         {
-            if (adet <= 0)
+            if (adet <= 0 || (doktorId.HasValue && doktorId.Value <= 0))
             {
                 return new List<EnSikIlacDto>();
             }
 
             using var context = new AppDbContext();
-            var detaylar = context.ReceteDetaylari
+            IQueryable<ReceteDetay> sorgu = context.ReceteDetaylari
                 .Include(rd => rd.Ilac)
-                .AsNoTracking()
-                .ToList();
+                .AsNoTracking();
+
+            if (doktorId.HasValue)
+            {
+                sorgu = sorgu.Where(rd =>
+                    rd.Recete != null
+                    && rd.Recete.Muayene != null
+                    && rd.Recete.Muayene.Randevu != null
+                    && rd.Recete.Muayene.Randevu.DoktorId == doktorId.Value);
+            }
+
+            var detaylar = sorgu.ToList();
 
             if (!detaylar.Any())
             {

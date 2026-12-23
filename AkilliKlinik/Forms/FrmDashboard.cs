@@ -161,7 +161,7 @@ public class FrmDashboard : XtraForm
             var hastalar = _hastaService.TumHastalariGetir();
             var doktorlar = _doktorService.TumDoktorlariGetir();
             int? doktorFiltre = AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor
-                ? AuthService.AktifKullanici.DoktorId
+                ? (AuthService.AktifKullanici.DoktorId ?? -1)
                 : null;
 
             var tumRandevular = _randevuService.RandevulariFiltrele(doktorFiltre);
@@ -178,7 +178,7 @@ public class FrmDashboard : XtraForm
             gridBugunkuRandevular.DataSource = bugunkuRandevular.Select(r => new
             {
                 r.Id,
-                Saat = r.RandevuTarihi.ToString("HH:mm"),
+                Saat = r.RandevuTarihi,
                 Hasta = r.Hasta?.TamAd ?? string.Empty,
                 Doktor = r.Doktor != null ? $"{r.Doktor.Unvan} {r.Doktor.TamAd}" : string.Empty,
                 Brans = r.Doktor?.Brans ?? string.Empty,
@@ -187,7 +187,7 @@ public class FrmDashboard : XtraForm
             }).ToList();
 
             GridUiHelper.GorunumuDuzenle(viewBugunkuRandevular);
-            GrafikleriYukle();
+            GrafikleriYukle(doktorFiltre);
         }
         catch (Exception ex)
         {
@@ -195,9 +195,9 @@ public class FrmDashboard : XtraForm
         }
     }
 
-    private void GrafikleriYukle()
+    private void GrafikleriYukle(int? doktorFiltre)
     {
-        var bransVerileri = _raporVeriService.BransBazliRandevuSayilariGetir();
+        var bransVerileri = _raporVeriService.BransBazliRandevuSayilariGetir(doktorId: doktorFiltre);
         chartBransRandevu.Series.Clear();
         var sToplam = new Series("Toplam Randevu", ViewType.Bar)
         {
@@ -215,7 +215,7 @@ public class FrmDashboard : XtraForm
         chartBransRandevu.Series.Add(sToplam);
         chartBransRandevu.Series.Add(sTamamlanan);
 
-        var ilacVerileri = _raporVeriService.EnSikYazilanIlaclariGetir(10);
+        var ilacVerileri = _raporVeriService.EnSikYazilanIlaclariGetir(10, doktorFiltre);
         chartSikIlaclar.Series.Clear();
         var sIlac = new Series("Yazılma Sayısı", ViewType.Bar)
         {

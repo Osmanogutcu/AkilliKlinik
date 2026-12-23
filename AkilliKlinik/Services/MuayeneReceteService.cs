@@ -8,6 +8,22 @@ namespace AkilliKlinik.Services;
 public class MuayeneReceteService
 {
     private readonly AuditLogService _auditLogService = new();
+    private static readonly Dictionary<string, string[]> IlacAlerjiGruplari = new(StringComparer.Ordinal)
+    {
+        ["penisilin"] = new[] { "penisilin", "amoksisilin", "ampisilin", "klavulanat", "augmentin", "amoklavin", "piperasilin" },
+        ["aspirin"] = new[] { "aspirin", "asetilsalisilik", "salisilat", "coraspin", "ecopirin" },
+        ["ibuprofen"] = new[] { "ibuprofen", "nurofen", "advil", "dolven" },
+        ["nsaii"] = new[] { "nsaii", "nsaid", "ibuprofen", "nurofen", "naproksen", "diklofenak", "ketoprofen", "flurbiprofen", "deksketoprofen", "majezik", "arveles" },
+        ["sefalosporin"] = new[] { "sefalosporin", "sefuroksim", "seftriakson", "sefaleksin", "sefiksim", "sefaklor" },
+        ["sulfonamid"] = new[] { "sulfonamid", "sulfa", "sulfametoksazol", "trimetoprim", "bactrim" },
+        ["parasetamol"] = new[] { "parasetamol", "asetaminofen", "parol", "tylol" }
+    };
+
+    private static readonly string[] AlerjiGurultuKelimeleri =
+    {
+        "alerjisi", "alerji", "duyarliligi", "duyarlilik", "hassasiyeti", "reaksiyonu", "intoleransi"
+    };
+
     public string AlerjiKontroluYap(Hasta hasta, IEnumerable<Ilac> secilenIlaclar)
     {
         if (hasta == null || string.IsNullOrWhiteSpace(hasta.Alerjiler) || secilenIlaclar == null)
@@ -15,11 +31,16 @@ public class MuayeneReceteService
             return string.Empty;
         }
 
-        var trCulture = new CultureInfo("tr-TR");
-        var alerjiListesi = hasta.Alerjiler
-            .Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(a => a.Trim().ToLower(trCulture))
-            .Where(a => !string.IsNullOrWhiteSpace(a))
+        string hazirMetin = MetniNormalizeEt(hasta.Alerjiler)
+            .Replace(" ve ", ",")
+            .Replace(" ile ", ",")
+            .Replace(" veya ", ",");
+
+        var alerjiListesi = hazirMetin
+            .Split(new[] { ',', ';', '/', '\\', '|', '+', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(AlerjiTeriminiTemizle)
+            .Where(a => a.Length >= 3)
+            .Distinct()
             .ToList();
 
         if (!alerjiListesi.Any())
@@ -31,13 +52,35 @@ public class MuayeneReceteService
 
         foreach (var ilac in secilenIlaclar)
         {
-            string ilacAd = (ilac.Ad ?? string.Empty).ToLower(trCulture);
-            string etkenMadde = (ilac.EtkenMadde ?? string.Empty).ToLower(trCulture);
+            string ilacAd = MetniNormalizeEt(ilac.Ad);
+            string etkenMadde = MetniNormalizeEt(ilac.EtkenMadde);
 
             foreach (var alerji in alerjiListesi)
             {
-                if (ilacAd.Contains(alerji) || etkenMadde.Contains(alerji)
-                    || (!string.IsNullOrWhiteSpace(etkenMadde) && alerji.Contains(etkenMadde)))
+                bool dogrudanEslesme = ilacAd.Contains(alerji)
+                    || etkenMadde.Contains(alerji)
+                    || (etkenMadde.Length >= 3 && alerji.Contains(etkenMadde));
+
+                bool grupEslesmesi = false;
+                if (!dogrudanEslesme)
+                {
+                    foreach (var grup in IlacAlerjiGruplari)
+                    {
+                        bool alerjiGrupta = alerji.Contains(grup.Key) || grup.Value.Any(v => alerji.Contains(v) || v.Contains(alerji));
+                        if (!alerjiGrupta)
+                        {
+                            continue;
+                        }
+
+                        if (grup.Value.Any(v => ilacAd.Contains(v) || etkenMadde.Contains(v)))
+                        {
+                            grupEslesmesi = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (dogrudanEslesme || grupEslesmesi)
                 {
                     uyarilar.Add($"DİKKAT: Hastanın '{alerji}' alerjisi bulunmaktadır. '{ilac.Ad}' ({ilac.EtkenMadde}) ilacı alerjik reaksiyon riski taşımaktadır!");
                 }
@@ -45,6 +88,42 @@ public class MuayeneReceteService
         }
 
         return string.Join(Environment.NewLine, uyarilar.Distinct());
+    }
+
+    private static string MetniNormalizeEt(string? metin)
+    {
+        if (string.IsNullOrWhiteSpace(metin))
+        {
+            return string.Empty;
+        }
+
+        var sb = new System.Text.StringBuilder(metin.Length);
+        foreach (char c in metin)
+        {
+            sb.Append(c switch
+            {
+                'İ' or 'I' or 'ı' or 'i' => 'i',
+                'Ş' or 'ş' => 's',
+                'Ğ' or 'ğ' => 'g',
+                'Ü' or 'ü' => 'u',
+                'Ö' or 'ö' => 'o',
+                'Ç' or 'ç' => 'c',
+                _ => char.ToLowerInvariant(c)
+            });
+        }
+
+        return sb.ToString();
+    }
+
+    private static string AlerjiTeriminiTemizle(string hamTerim)
+    {
+        string temiz = hamTerim.Trim();
+        foreach (var kelime in AlerjiGurultuKelimeleri)
+        {
+            temiz = temiz.Replace(kelime, string.Empty);
+        }
+
+        return temiz.Trim(' ', '-', '.', ':', '(', ')');
     }
 
     public (bool Basarili, string Mesaj, Recete? Recete) MuayeneVeReceteKaydet(
@@ -71,6 +150,11 @@ public class MuayeneReceteService
             if (randevu.Durum == RandevuDurumu.Tamamlandi || context.Muayeneler.Any(m => m.RandevuId == muayene.RandevuId))
             {
                 return (false, "Bu randevuya ait tamamlanmış bir muayene kaydı zaten bulunmaktadır.", null);
+            }
+
+            if (randevu.RandevuTarihi.Date > DateTime.Today)
+            {
+                return (false, "Gelecek tarihli bir randevu için muayene kaydı oluşturulamaz.", null);
             }
 
             if (string.IsNullOrWhiteSpace(muayene.Teshis))
@@ -211,6 +295,11 @@ public class MuayeneReceteService
     {
         try
         {
+            if (doktorId.HasValue && doktorId.Value <= 0)
+            {
+                return new List<Recete>();
+            }
+
             using var context = new AppDbContext();
             IQueryable<Recete> sorgu = context.Receteler
                 .Include(r => r.Muayene)

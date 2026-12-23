@@ -158,7 +158,8 @@ public partial class DXWinRibbonForm1 : RibbonForm
         }
 
         string doktorBilgi = kullanici.Doktor != null ? $" ({kullanici.Doktor.Unvan} {kullanici.Doktor.TamAd})" : string.Empty;
-        lblKullaniciDurum.Caption = $"Aktif Kullanıcı: {kullanici.KullaniciAdi} | Rol: {kullanici.Rol}{doktorBilgi}";
+        string sifreUyari = AuthService.VarsayilanSifreUyarisi ? "  |  ⚠ Varsayılan şifre kullanılıyor" : string.Empty;
+        lblKullaniciDurum.Caption = $"Aktif Kullanıcı: {kullanici.KullaniciAdi} | Rol: {kullanici.Rol}{doktorBilgi}{sifreUyari}";
 
         switch (kullanici.Rol)
         {
@@ -245,5 +246,15 @@ public partial class DXWinRibbonForm1 : RibbonForm
         {
             XtraMessageBox.Show($"Ekran açılırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        if (AuthService.AktifKullanici != null)
+        {
+            AuthService.CikisYap();
+        }
+
+        base.OnFormClosed(e);
     }
 }

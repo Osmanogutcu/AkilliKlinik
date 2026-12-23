@@ -1,10 +1,9 @@
-using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using AkilliKlinik.Data;
 using AkilliKlinik.Entities;
 using AkilliKlinik.Interfaces;
-using Microsoft.Extensions.Configuration;
 
 namespace AkilliKlinik.Services;
 
@@ -25,16 +24,7 @@ public class KlinikAiService : IKlinikAiService
     {
         try
         {
-            var basePath = File.Exists(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
-                ? AppContext.BaseDirectory
-                : Directory.GetCurrentDirectory();
-
-            var configuration = new ConfigurationBuilder()
-                .SetBasePath(basePath)
-                .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
-                .Build();
-
-            var aiSection = configuration.GetSection("AiSettings");
+            var aiSection = AppConfiguration.Current.GetSection("AiSettings");
             _provider = aiSection["Provider"] ?? "Ollama";
             _ollamaUrl = aiSection["OllamaUrl"] ?? "http://localhost:11434/api/generate";
             _ollamaModel = aiSection["OllamaModel"] ?? "phi3.5";
@@ -89,7 +79,7 @@ public class KlinikAiService : IKlinikAiService
 
         string prompt =
             $"Sen bir klinik farmakoloji karar destek asistanısın. Yanıtını Türkçe, kısa ve maddeli ver.\n" +
-            $"Hasta: {hasta.TamAd}, Yaş: {YasHesapla(hasta.DogumTarihi)}\n" +
+            $"Hasta: Anonim Hasta (KVKK Maskeli), Yaş: {YasHesapla(hasta.DogumTarihi)}\n" +
             $"Bilinen Alerjiler: {alerjiler}\n" +
             $"Kronik Hastalıklar: {kronik}\n" +
             $"Reçete Edilmesi Planlanan İlaçlar: {ilacListesi}\n" +
@@ -115,7 +105,7 @@ public class KlinikAiService : IKlinikAiService
 
         string prompt =
             $"Sen bir klinik karar destek asistanısın. Yanıtını Türkçe, kısa ve hekim için hızlı okunabilir bir özet olarak ver.\n" +
-            $"Hasta: {hasta.TamAd}, Yaş: {YasHesapla(hasta.DogumTarihi)}, Kan Grubu: {hasta.KanGrubu}\n" +
+            $"Hasta: Anonim Hasta (KVKK Maskeli), Yaş: {YasHesapla(hasta.DogumTarihi)}, Kan Grubu: {hasta.KanGrubu}\n" +
             $"Alerjiler: {hasta.Alerjiler ?? "Yok"}\n" +
             $"Kronik Hastalıklar: {hasta.KronikHastaliklar ?? "Yok"}\n" +
             $"Geçmiş Muayeneler:\n{string.Join("\n", gecmisSatirlari)}\n" +
@@ -145,7 +135,7 @@ public class KlinikAiService : IKlinikAiService
 
         string prompt =
             $"Sen bir klinik hasta bilgilendirme asistanısın. Tıbbi terimleri sadeleştirerek hastanın kolayca anlayacağı, sıcak, net ve maddeli bir Türkçe bilgilendirme notu yaz.\n" +
-            $"Hasta: {hasta.TamAd}, Yaş: {YasHesapla(hasta.DogumTarihi)}\n" +
+            $"Hasta: Anonim Hasta (KVKK Maskeli), Yaş: {YasHesapla(hasta.DogumTarihi)}\n" +
             $"Teşhis: {teshis}\n" +
             $"Yazılan İlaçlar: {ilacBilgisi}\n" +
             $"Bilinen Alerjiler: {alerjiler}\n" +

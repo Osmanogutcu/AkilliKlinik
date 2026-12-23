@@ -20,13 +20,31 @@ public class RandevuService
     {
         try
         {
+            if (AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor)
+            {
+                if (!AuthService.AktifKullanici.DoktorId.HasValue || AuthService.AktifKullanici.DoktorId.Value != randevu.DoktorId)
+                {
+                    return (false, "Doktor kullanıcıları yalnızca kendilerine ait randevu oluşturabilir.", new List<DateTime>());
+                }
+            }
+
+            if (randevu.RandevuTarihi < DateTime.Now.AddMinutes(-5))
+            {
+                return (false, "Geçmiş tarih ve saate randevu oluşturulamaz.", new List<DateTime>());
+            }
+
+            if (randevu.RandevuTarihi.Hour < 9 || randevu.RandevuTarihi.Hour >= 17 || randevu.RandevuTarihi.Minute % 30 != 0)
+            {
+                return (false, "Randevular yalnızca 09:00 - 17:00 mesai saatleri içinde 30 dakikalık zaman dilimlerine oluşturulabilir.", new List<DateTime>());
+            }
+
             using var context = new AppDbContext();
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
 
             DateTime gunBaslangic = randevu.RandevuTarihi.Date;
             DateTime gunBitis = gunBaslangic.AddDays(1);
 
             var aktifRandevular = context.Randevular
-                .AsNoTracking()
                 .Where(r => r.DoktorId == randevu.DoktorId
                             && r.Durum != RandevuDurumu.IptalEdildi
                             && r.RandevuTarihi >= gunBaslangic
@@ -47,7 +65,6 @@ public class RandevuService
             }
 
             var hastaAktifRandevulari = context.Randevular
-                .AsNoTracking()
                 .Where(r => r.HastaId == randevu.HastaId
                             && r.Durum != RandevuDurumu.IptalEdildi
                             && r.RandevuTarihi >= gunBaslangic
@@ -63,8 +80,10 @@ public class RandevuService
             }
 
             randevu.Durum = RandevuDurumu.Bekliyor;
-            var repository = new Repository<Randevu>(context);
-            repository.Add(randevu);
+            context.Randevular.Add(randevu);
+            context.SaveChanges();
+            transaction.Commit();
+
             _auditLogService.LogKaydet("Randevu Oluşturma", $"Randevu Id: {randevu.Id}, Hasta Id: {randevu.HastaId}, Doktor Id: {randevu.DoktorId}, Tarih: {randevu.RandevuTarihi:dd.MM.yyyy HH:mm}");
 
             return (true, "Randevu başarıyla oluşturuldu.", new List<DateTime>());
@@ -168,6 +187,11 @@ public class RandevuService
     {
         try
         {
+            if (doktorId.HasValue && doktorId.Value <= 0)
+            {
+                return new List<Randevu>();
+            }
+
             using var context = new AppDbContext();
             IQueryable<Randevu> sorgu = context.Randevular
                 .Include(r => r.Hasta)

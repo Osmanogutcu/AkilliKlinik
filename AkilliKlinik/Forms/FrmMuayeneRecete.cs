@@ -49,6 +49,7 @@ public class FrmMuayeneRecete : XtraForm
     private readonly List<ReceteDetay> _secilenDetaylar = new();
     private Randevu? _seciliRandevu;
     private int? _sonReceteId;
+    private int _aiIstekNo;
 
     public FrmMuayeneRecete()
     {
@@ -335,7 +336,7 @@ public class FrmMuayeneRecete : XtraForm
         try
         {
             int? doktorId = AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor
-                ? AuthService.AktifKullanici.DoktorId
+                ? (AuthService.AktifKullanici.DoktorId ?? -1)
                 : null;
 
             var tumu = _randevuService.RandevulariFiltrele(doktorId);
@@ -346,7 +347,7 @@ public class FrmMuayeneRecete : XtraForm
             gridAktifRandevular.DataSource = _aktifRandevular.Select(r => new
             {
                 r.Id,
-                Tarih = r.RandevuTarihi.ToString("dd.MM HH:mm"),
+                Tarih = r.RandevuTarihi,
                 Hasta = r.Hasta?.TamAd ?? string.Empty,
                 Durum = RandevuService.DurumMetni(r.Durum)
             }).ToList();
@@ -356,8 +357,13 @@ public class FrmMuayeneRecete : XtraForm
             if (!_aktifRandevular.Any())
             {
                 _seciliRandevu = null;
+                MuayeneAlanlariniTemizle();
                 lblHastaOzet.Text = "Bekleyen veya muayenede randevu bulunmamaktadır.";
                 lblAlerjiUyari.Text = string.Empty;
+            }
+            else
+            {
+                SeciliRandevuyuSenkronizeEt();
             }
         }
         catch (Exception ex)
@@ -371,7 +377,7 @@ public class FrmMuayeneRecete : XtraForm
         try
         {
             int? doktorId = AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor
-                ? AuthService.AktifKullanici.DoktorId
+                ? (AuthService.AktifKullanici.DoktorId ?? -1)
                 : null;
 
             var receteler = _muayeneReceteService.TumReceteleriGetir(doktorId);
@@ -379,7 +385,7 @@ public class FrmMuayeneRecete : XtraForm
             {
                 r.Id,
                 r.ReceteKodu,
-                Tarih = r.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm"),
+                Tarih = r.OlusturmaTarihi,
                 Hasta = r.Muayene?.Randevu?.Hasta?.TamAd ?? "-",
                 Doktor = r.Muayene?.Randevu?.Doktor != null
                     ? $"{r.Muayene.Randevu.Doktor.Unvan} {r.Muayene.Randevu.Doktor.TamAd}"
@@ -399,9 +405,21 @@ public class FrmMuayeneRecete : XtraForm
 
     private void ViewAktifRandevular_FocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
     {
+        SeciliRandevuyuSenkronizeEt();
+    }
+
+    private void SeciliRandevuyuSenkronizeEt()
+    {
         var idObj = viewAktifRandevular.GetFocusedRowCellValue("Id");
         if (idObj == null)
         {
+            if (_seciliRandevu != null)
+            {
+                _seciliRandevu = null;
+                MuayeneAlanlariniTemizle();
+                lblHastaOzet.Text = "Lütfen sol listeden bir randevu seçiniz.";
+                lblAlerjiUyari.Text = string.Empty;
+            }
             return;
         }
 
@@ -409,7 +427,7 @@ public class FrmMuayeneRecete : XtraForm
         int? oncekiId = _seciliRandevu?.Id;
         _seciliRandevu = _aktifRandevular.FirstOrDefault(r => r.Id == id);
 
-        if (oncekiId.HasValue && oncekiId.Value != id)
+        if (oncekiId != _seciliRandevu?.Id)
         {
             MuayeneAlanlariniTemizle();
         }
@@ -428,6 +446,7 @@ public class FrmMuayeneRecete : XtraForm
 
     private void MuayeneAlanlariniTemizle()
     {
+        _aiIstekNo++;
         txtTaniKodu.Text = string.Empty;
         txtTeshis.Text = string.Empty;
         txtDoktorNotu.Text = string.Empty;
@@ -690,21 +709,35 @@ public class FrmMuayeneRecete : XtraForm
             return;
         }
 
+        int hedefRandevuId = _seciliRandevu.Id;
+        int istekNo = ++_aiIstekNo;
+
         try
         {
             btnAiAnaliz.Enabled = false;
             txtAiSonuc.Text = "Yapay zeka ilaç-alerji ve etkileşim analizi yapıyor...";
 
             string analiz = await _aiService.IlacAlerjiVeEtkilesimAnaliziAsync(_seciliRandevu.Hasta, ilaclar);
+            if (IsDisposed || istekNo != _aiIstekNo || _seciliRandevu?.Id != hedefRandevuId)
+            {
+                return;
+            }
+
             txtAiSonuc.Text = analiz;
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show($"AI ilaç analizi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!IsDisposed)
+            {
+                XtraMessageBox.Show($"AI ilaç analizi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
         finally
         {
-            btnAiAnaliz.Enabled = true;
+            if (!IsDisposed)
+            {
+                btnAiAnaliz.Enabled = true;
+            }
         }
     }
 
@@ -716,6 +749,9 @@ public class FrmMuayeneRecete : XtraForm
             return;
         }
 
+        int hedefRandevuId = _seciliRandevu.Id;
+        int istekNo = ++_aiIstekNo;
+
         try
         {
             btnAiGecmis.Enabled = false;
@@ -723,15 +759,26 @@ public class FrmMuayeneRecete : XtraForm
 
             var gecmis = _muayeneReceteService.HastaGecmisMuayeneleriniGetir(_seciliRandevu.Hasta.Id);
             string ozet = await _aiService.HastaGecmisiOzetleAsync(_seciliRandevu.Hasta, gecmis);
+            if (IsDisposed || istekNo != _aiIstekNo || _seciliRandevu?.Id != hedefRandevuId)
+            {
+                return;
+            }
+
             txtAiSonuc.Text = ozet;
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show($"AI geçmiş özeti alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!IsDisposed)
+            {
+                XtraMessageBox.Show($"AI geçmiş özeti alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
         finally
         {
-            btnAiGecmis.Enabled = true;
+            if (!IsDisposed)
+            {
+                btnAiGecmis.Enabled = true;
+            }
         }
     }
 
@@ -742,6 +789,9 @@ public class FrmMuayeneRecete : XtraForm
             XtraMessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
+
+        int hedefRandevuId = _seciliRandevu.Id;
+        int istekNo = ++_aiIstekNo;
 
         try
         {
@@ -758,15 +808,26 @@ public class FrmMuayeneRecete : XtraForm
                 ilaclar,
                 txtTeshis.Text.Trim());
 
+            if (IsDisposed || istekNo != _aiIstekNo || _seciliRandevu?.Id != hedefRandevuId)
+            {
+                return;
+            }
+
             txtAiSonuc.Text = notMetni;
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show($"AI hasta bilgilendirme notu oluşturulurken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!IsDisposed)
+            {
+                XtraMessageBox.Show($"AI hasta bilgilendirme notu oluşturulurken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
         finally
         {
-            btnAiBilgilendirme.Enabled = true;
+            if (!IsDisposed)
+            {
+                btnAiBilgilendirme.Enabled = true;
+            }
         }
     }
 }

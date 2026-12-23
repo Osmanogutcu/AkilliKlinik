@@ -24,10 +24,20 @@ public class KullaniciService
         }
     }
 
-    public (bool Basarili, string Mesaj) Ekle(Kullanici kullanici, string sifreTekrar)
+    public (bool Basarili, string Mesaj) Ekle(Kullanici kullanici, string sifreTekrar, string? adminKullaniciAdi = null, string? adminSifre = null)
     {
         try
         {
+            bool aktifAdminMi = AuthService.AktifKullanici?.Rol == KullaniciRolu.Admin;
+            if (!aktifAdminMi)
+            {
+                var authService = new AuthService();
+                if (!authService.AdminKimlikDogrula(adminKullaniciAdi ?? string.Empty, adminSifre ?? string.Empty))
+                {
+                    return (false, "Yeni kullanıcı hesabı yalnızca Admin yetkisi veya geçerli Admin onayı ile oluşturulabilir.");
+                }
+            }
+
             if (string.IsNullOrWhiteSpace(kullanici.KullaniciAdi))
             {
                 return (false, "Kullanıcı adı boş bırakılamaz.");
@@ -96,6 +106,15 @@ public class KullaniciService
                 return (false, "Güncellenecek kullanıcı bulunamadı.");
             }
 
+            if (mevcut.Rol == KullaniciRolu.Admin && kullanici.Rol != KullaniciRolu.Admin)
+            {
+                int adminSayisi = context.Kullanicilar.Count(k => k.Rol == KullaniciRolu.Admin);
+                if (adminSayisi <= 1)
+                {
+                    return (false, "Sistemdeki son Admin kullanıcısının rolü değiştirilemez.");
+                }
+            }
+
             string yeniAd = kullanici.KullaniciAdi.Trim();
             bool baskaKayittaVar = context.Kullanicilar.Any(k => k.KullaniciAdi == yeniAd && k.Id != kullanici.Id);
             if (baskaKayittaVar)
@@ -143,12 +162,19 @@ public class KullaniciService
 
             using var context = new AppDbContext();
             var silinecek = context.Kullanicilar.Find(id);
-            var repository = new Repository<Kullanici>(context);
-            repository.Delete(id);
-            if (silinecek != null)
+            if (silinecek == null)
             {
-                _auditLogService.LogKaydet("Kullanıcı Silme", $"'{silinecek.KullaniciAdi}' (Id: {id}) hesabı silindi.");
+                return (false, "Silinecek kullanıcı bulunamadı.");
             }
+
+            if (silinecek.Rol == KullaniciRolu.Admin && context.Kullanicilar.Count(k => k.Rol == KullaniciRolu.Admin) <= 1)
+            {
+                return (false, "Sistemdeki son Admin hesabı silinemez.");
+            }
+
+            var repository = new Repository<Kullanici>(context);
+            repository.Delete(silinecek);
+            _auditLogService.LogKaydet("Kullanıcı Silme", $"'{silinecek.KullaniciAdi}' (Id: {id}) hesabı silindi.");
             return (true, "Kullanıcı hesabı başarıyla silindi.");
         }
         catch (Exception ex)

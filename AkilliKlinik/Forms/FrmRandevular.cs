@@ -37,6 +37,7 @@ public class FrmRandevular : XtraForm
     private List<Doktor> _doktorlar = new();
     private string? _aiBransFiltre;
     private string? _aiDoktorAdFiltre;
+    private int _aiOneriIstekNo;
 
     public FrmRandevular()
     {
@@ -152,6 +153,11 @@ public class FrmRandevular : XtraForm
 
         pnlSag.Controls.Add(new LabelControl { Text = "Hasta:", Location = new Point(12, y + 4) });
         lueHasta = new LookUpEdit { Location = new Point(112, y), Size = new Size(265, 26) };
+        lueHasta.EditValueChanged += (_, _) =>
+        {
+            _aiOneriIstekNo++;
+            txtAiOneri.Text = string.Empty;
+        };
         pnlSag.Controls.Add(lueHasta);
         y += 36;
 
@@ -239,11 +245,21 @@ public class FrmRandevular : XtraForm
             lueFiltreDoktor.Properties.Columns.Add(new LookUpColumnInfo("Ad", "Doktor"));
             lueFiltreDoktor.EditValue = 0;
 
-            if (AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor && AuthService.AktifKullanici.DoktorId.HasValue)
+            if (AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor)
             {
-                lueFiltreDoktor.EditValue = AuthService.AktifKullanici.DoktorId.Value;
+                if (AuthService.AktifKullanici.DoktorId.HasValue)
+                {
+                    lueFiltreDoktor.EditValue = AuthService.AktifKullanici.DoktorId.Value;
+                    lueDoktor.EditValue = AuthService.AktifKullanici.DoktorId.Value;
+                }
+                else
+                {
+                    lueFiltreDoktor.EditValue = -1;
+                    lueDoktor.EditValue = null;
+                }
+
                 lueFiltreDoktor.Enabled = false;
-                lueDoktor.EditValue = AuthService.AktifKullanici.DoktorId.Value;
+                lueDoktor.Enabled = false;
             }
 
             RandevulariYukle();
@@ -290,8 +306,17 @@ public class FrmRandevular : XtraForm
     {
         try
         {
-            int seciliDoktor = lueFiltreDoktor.EditValue is int dId ? dId : 0;
-            int? doktorId = seciliDoktor > 0 ? seciliDoktor : null;
+            int? doktorId;
+            if (AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor)
+            {
+                doktorId = AuthService.AktifKullanici.DoktorId ?? -1;
+            }
+            else
+            {
+                int seciliDoktor = lueFiltreDoktor.EditValue is int dId ? dId : 0;
+                doktorId = seciliDoktor > 0 ? seciliDoktor : null;
+            }
+
             DateTime? tarih = chkTarihFiltre.Checked ? deFiltreTarih.DateTime.Date : null;
             RandevuDurumu? durum = SeciliFiltreDurumuGetir();
 
@@ -316,7 +341,7 @@ public class FrmRandevular : XtraForm
             gridRandevular.DataSource = randevular.Select(r => new
             {
                 r.Id,
-                Tarih = r.RandevuTarihi.ToString("dd.MM.yyyy HH:mm"),
+                Tarih = r.RandevuTarihi,
                 Hasta = r.Hasta?.TamAd ?? string.Empty,
                 Doktor = r.Doktor != null ? $"{r.Doktor.Unvan} {r.Doktor.TamAd}" : string.Empty,
                 Brans = r.Doktor?.Brans ?? string.Empty,
@@ -557,6 +582,8 @@ public class FrmRandevular : XtraForm
             return;
         }
 
+        int istekNo = ++_aiOneriIstekNo;
+
         try
         {
             btnAiOner.Enabled = false;
@@ -567,15 +594,26 @@ public class FrmRandevular : XtraForm
                 hasta.DogumTarihi,
                 hasta.KronikHastaliklar ?? string.Empty);
 
+            if (IsDisposed || istekNo != _aiOneriIstekNo || lueHasta.EditValue == null || Convert.ToInt32(lueHasta.EditValue) != hastaId)
+            {
+                return;
+            }
+
             txtAiOneri.Text = oneri;
         }
         catch (Exception ex)
         {
-            XtraMessageBox.Show($"Yapay zeka önerisi alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!IsDisposed)
+            {
+                XtraMessageBox.Show($"Yapay zeka önerisi alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
         finally
         {
-            btnAiOner.Enabled = true;
+            if (!IsDisposed)
+            {
+                btnAiOner.Enabled = true;
+            }
         }
     }
 }

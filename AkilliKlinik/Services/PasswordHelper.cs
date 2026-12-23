@@ -5,8 +5,11 @@ namespace AkilliKlinik.Services;
 
 public static class PasswordHelper
 {
-    private const string Prefix = "$SHA256$";
+    private const string Pbkdf2Prefix = "$PBKDF2$";
+    private const string LegacySha256Prefix = "$SHA256$";
     private const int SaltSize = 16;
+    private const int KeySize = 32;
+    private const int DefaultIterations = 100_000;
 
     public static string HashPassword(string password)
     {
@@ -16,14 +19,21 @@ public static class PasswordHelper
         }
 
         byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
-        byte[] hash = ComputeSha256(password, salt);
+        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, DefaultIterations, HashAlgorithmName.SHA256, KeySize);
 
-        return $"{Prefix}{Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+        return $"{Pbkdf2Prefix}{DefaultIterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+    }
+
+    public static bool IsStrongHash(string? storedPassword)
+    {
+        return !string.IsNullOrEmpty(storedPassword) && storedPassword.StartsWith(Pbkdf2Prefix, StringComparison.Ordinal);
     }
 
     public static bool IsHashed(string? storedPassword)
     {
-        return !string.IsNullOrEmpty(storedPassword) && storedPassword.StartsWith(Prefix, StringComparison.Ordinal);
+        return !string.IsNullOrEmpty(storedPassword)
+            && (storedPassword.StartsWith(Pbkdf2Prefix, StringComparison.Ordinal)
+                || storedPassword.StartsWith(LegacySha256Prefix, StringComparison.Ordinal));
     }
 
     public static bool VerifyPassword(string password, string storedPassword)
@@ -33,34 +43,54 @@ public static class PasswordHelper
             return false;
         }
 
-        if (!IsHashed(storedPassword))
+        if (storedPassword.StartsWith(Pbkdf2Prefix, StringComparison.Ordinal))
         {
-            byte[] inputBytes = Encoding.UTF8.GetBytes(password);
-            byte[] storedBytes = Encoding.UTF8.GetBytes(storedPassword);
-            return CryptographicOperations.FixedTimeEquals(inputBytes, storedBytes);
+            string[] parts = storedPassword.Split('$', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 4 || parts[0] != "PBKDF2" || !int.TryParse(parts[1], out int iterations) || iterations < 10_000)
+            {
+                return false;
+            }
+
+            try
+            {
+                byte[] salt = Convert.FromBase64String(parts[2]);
+                byte[] expectedHash = Convert.FromBase64String(parts[3]);
+                byte[] actualHash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expectedHash.Length);
+                return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
-        string[] parts = storedPassword.Split('$', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 3 || parts[0] != "SHA256")
+        if (storedPassword.StartsWith(LegacySha256Prefix, StringComparison.Ordinal))
         {
-            return false;
+            string[] parts = storedPassword.Split('$', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 3 || parts[0] != "SHA256")
+            {
+                return false;
+            }
+
+            try
+            {
+                byte[] salt = Convert.FromBase64String(parts[1]);
+                byte[] expectedHash = Convert.FromBase64String(parts[2]);
+                byte[] actualHash = ComputeLegacySha256(password, salt);
+                return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
-        try
-        {
-            byte[] salt = Convert.FromBase64String(parts[1]);
-            byte[] expectedHash = Convert.FromBase64String(parts[2]);
-            byte[] actualHash = ComputeSha256(password, salt);
-
-            return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
-        }
-        catch
-        {
-            return false;
-        }
+        byte[] inputBytes = Encoding.UTF8.GetBytes(password);
+        byte[] storedBytes = Encoding.UTF8.GetBytes(storedPassword);
+        return CryptographicOperations.FixedTimeEquals(inputBytes, storedBytes);
     }
 
-    private static byte[] ComputeSha256(string password, byte[] salt)
+    private static byte[] ComputeLegacySha256(string password, byte[] salt)
     {
         byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
         byte[] combined = new byte[salt.Length + passwordBytes.Length];
@@ -69,4 +99,3 @@ public static class PasswordHelper
         return SHA256.HashData(combined);
     }
 }
-

@@ -10,6 +10,8 @@ public class FrmKayitOl : XtraForm
     private readonly KullaniciService _kullaniciService = new();
     private readonly DoktorService _doktorService = new();
 
+    private TextEdit txtAdminKullanici = null!;
+    private TextEdit txtAdminSifre = null!;
     private TextEdit txtKullaniciAdi = null!;
     private TextEdit txtSifre = null!;
     private TextEdit txtSifreTekrar = null!;
@@ -32,20 +34,31 @@ public class FrmKayitOl : XtraForm
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(440, 365);
+        ClientSize = new Size(440, 460);
 
         var lblBaslik = new LabelControl
         {
-            Text = "Yeni Hesap Oluştur",
+            Text = "Admin Onaylı Yeni Hesap Oluştur",
             AutoSizeMode = LabelAutoSizeMode.None,
-            Location = new Point(20, 16),
-            Size = new Size(400, 32)
+            Location = new Point(20, 14),
+            Size = new Size(400, 30)
         };
-        lblBaslik.Appearance.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
+        lblBaslik.Appearance.Font = new Font("Segoe UI", 12.5F, FontStyle.Bold);
         lblBaslik.Appearance.ForeColor = Color.FromArgb(26, 82, 118);
         lblBaslik.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
 
-        int y = 62;
+        int y = 54;
+
+        Controls.Add(new LabelControl { Text = "Admin Kullanıcı Adı:", Location = new Point(30, y + 4), Size = new Size(125, 22) });
+        txtAdminKullanici = new TextEdit { Location = new Point(160, y), Size = new Size(240, 28) };
+        Controls.Add(txtAdminKullanici);
+        y += 38;
+
+        Controls.Add(new LabelControl { Text = "Admin Şifre:", Location = new Point(30, y + 4), Size = new Size(125, 22) });
+        txtAdminSifre = new TextEdit { Location = new Point(160, y), Size = new Size(240, 28) };
+        txtAdminSifre.Properties.UseSystemPasswordChar = true;
+        Controls.Add(txtAdminSifre);
+        y += 44;
 
         Controls.Add(new LabelControl { Text = "Kullanıcı Adı:", Location = new Point(30, y + 4), Size = new Size(120, 22) });
         txtKullaniciAdi = new TextEdit { Location = new Point(160, y), Size = new Size(240, 28) };
@@ -175,7 +188,7 @@ public class FrmKayitOl : XtraForm
                     : null
             };
 
-            var sonuc = _kullaniciService.Ekle(kullanici, txtSifreTekrar.Text);
+            var sonuc = _kullaniciService.Ekle(kullanici, txtSifreTekrar.Text, txtAdminKullanici.Text, txtAdminSifre.Text);
             if (!sonuc.Basarili)
             {
                 lblDurum.Text = sonuc.Mesaj;

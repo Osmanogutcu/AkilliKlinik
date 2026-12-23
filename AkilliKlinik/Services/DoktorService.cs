@@ -157,6 +157,12 @@ public class DoktorService
                 return (false, "Randevu kaydı bulunan bir doktor silinemez.");
             }
 
+            bool kullanicisiVar = context.Kullanicilar.Any(k => k.DoktorId == id);
+            if (kullanicisiVar)
+            {
+                return (false, "Bu doktora bağlı bir kullanıcı hesabı bulunduğu için doktor silinemez. Önce ilgili kullanıcı hesabını güncelleyiniz veya siliniz.");
+            }
+
             var doktor = context.Doktorlar.Find(id);
             var repository = new Repository<Doktor>(context);
             repository.Delete(id);

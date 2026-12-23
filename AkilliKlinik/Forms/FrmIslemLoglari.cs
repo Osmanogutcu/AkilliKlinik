@@ -76,7 +76,7 @@ public class FrmIslemLoglari : XtraForm
             gridLoglar.DataSource = loglar.Select(l => new
             {
                 l.Id,
-                Tarih = l.Tarih.ToString("dd.MM.yyyy HH:mm:ss"),
+                IslemTarihi = l.Tarih,
                 l.KullaniciAdi,
                 l.Rol,
                 l.IslemTuru,

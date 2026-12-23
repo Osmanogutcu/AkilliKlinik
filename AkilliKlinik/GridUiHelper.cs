@@ -34,7 +34,8 @@ public static class GridUiHelper
         ["ReceteKodu"] = "Reçete Kodu",
         ["TaniKodu"] = "Tanı Kodu",
         ["Teshis"] = "Teşhis",
-        ["IlacSayisi"] = "İlaç Sayısı"
+        ["IlacSayisi"] = "İlaç Sayısı",
+        ["IslemTarihi"] = "İşlem Tarihi"
     };
 
     public static void GorunumuDuzenle(GridView view)
@@ -44,7 +45,10 @@ public static class GridUiHelper
             return;
         }
 
-        view.PopulateColumns();
+        if (view.Columns.Count == 0)
+        {
+            view.PopulateColumns();
+        }
 
         foreach (GridColumn col in view.Columns)
         {
@@ -63,6 +67,16 @@ public static class GridUiHelper
             {
                 col.DisplayFormat.FormatType = FormatType.Numeric;
                 col.DisplayFormat.FormatString = "c2";
+            }
+            else if (col.ColumnType == typeof(DateTime) || col.ColumnType == typeof(DateTime?))
+            {
+                col.DisplayFormat.FormatType = FormatType.DateTime;
+                col.DisplayFormat.FormatString = col.FieldName switch
+                {
+                    "Saat" => "HH:mm",
+                    "IslemTarihi" => "dd.MM.yyyy HH:mm:ss",
+                    _ => "dd.MM.yyyy HH:mm"
+                };
             }
         }
 

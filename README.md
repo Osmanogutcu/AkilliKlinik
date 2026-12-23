@@ -7,9 +7,9 @@
 ## Proje Amacı
 
 - Hasta, doktor, ilaç kataloğu, randevu, muayene, e-reçete ve kullanıcı süreçlerini tek bir modern **DevExpress Ribbon** masaüstü uygulamasında yönetmek.
-- Rol tabanlı yetkilendirme (**Admin**, **Sekreter**, **Doktor**) ve **SHA-256 + random salt** şifre güvenliği sağlamak.
-- Aynı doktor veya aynı hasta için 30 dakikalık zaman dilimi çakışmalarını engellemek ve en yakın boş saatleri otomatik önermek.
-- Reçete yazımı sırasında hastanın kayıtlı alerjilerini ilaç etken maddeleriyle hem ekleme anında hem de kayıt öncesinde karşılaştırarak hekimi uyarmak.
+- Rol tabanlı yetkilendirme (**Admin**, **Sekreter**, **Doktor**), Admin onaylı hesap oluşturma, brute-force giriş kilidi ve **PBKDF2-SHA256 (100.000 iterasyon) + random salt** şifre güvenliği sağlamak.
+- Aynı doktor veya aynı hasta için 30 dakikalık zaman dilimi çakışmalarını `Serializable` transaction altında engellemek, geçmiş tarih/mesai dışı kayıtları reddetmek ve en yakın boş saatleri otomatik önermek.
+- Reçete yazımı sırasında hastanın kayıtlı alerjilerini Türkçe normalizasyon ve farmakolojik ilaç sınıfı çapraz reaksiyon sözlüğüyle hem ekleme anında hem de kayıt öncesinde karşılaştırarak hekimi uyarmak.
 - Kritik işlemlerde (`Giriş/Çıkış`, `Başarısız Giriş`, `Hasta/Doktor/İlaç/Kullanıcı CRUD`, `Randevu Oluşturma/İptali`, `Muayene/Reçete Oluşturma`) otomatik denetim izi (**Audit Log**) tutmak.
 - **DevExpress XtraReport (`ReceteReport`)** ile **QR kodlu (`XRBarCode`)** e-reçete önizleme ve tek tıkla **PDF** çıktısı üretmek; tüm listeleri **Excel (`.xlsx`) / PDF** formatında dışa aktarmak.
 - Yerel (**Ollama**) veya bulut (**Google Gemini**) yapay zeka modelleri üzerinden poliklinik/ön tanı önerisi, ilaç-alerji analizi, hasta geçmişi özeti, hasta bilgilendirme notu ve doğal dille randevu filtreleme desteği sunmak.
@@ -45,7 +45,7 @@ AkilliKlinik/
 - **Arayüz & Raporlama:** **DevExpress WinForms 26.1** (`RibbonForm`, `XtraForm`, `GridControl`, `ChartControl`, `XtraTabControl`, `LookUpEdit`, `WXI` Skin) & **DevExpress XtraReport** (`ReceteReport`, `XRBarCode` QR Kod, PDF/XLSX Export)
 - **ORM & Veri Erişimi:** Entity Framework Core 10 (`Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Tools`)
 - **Veritabanı:** Microsoft SQL Server (`.\SQLEXPRESS` / Yerel SQL Server)
-- **Güvenlik:** `SHA-256` + 16 byte rastgele salt (`PasswordHelper`), sabit zamanlı doğrulama (`CryptographicOperations.FixedTimeEquals`)
+- **Güvenlik:** `PBKDF2-SHA256` (100.000 iterasyon) + 16 byte rastgele salt (`PasswordHelper`), sabit zamanlı doğrulama (`CryptographicOperations.FixedTimeEquals`), 5 hatalı denemede geçici hesap kilidi ve AI isteklerinde KVKK hasta kimlik maskelemesi
 - **Yapılandırma:** `Microsoft.Extensions.Configuration.Json`
 - **Yapay Zeka Entegrasyonu:** Yerel **Ollama** (`phi3.5`) veya **Google Gemini API** (`gemini-2.5-flash`)
 
@@ -100,7 +100,7 @@ Veritabanı ilk oluşturulduğunda 3 doktor (**Kardiyoloji**, **Dahiliye**, **N�
 | **Sekreter** | `sekreter` | `1234` | Dashboard & Grafikler, Hasta Yönetimi, Doktor Yönetimi (Salt Okunur), Randevu İşlemleri |
 | **Doktor** | `doktor` | `1234` | Dashboard & Grafikler, Randevu İşlemleri (Kendi Randevuları), Muayene & Reçete, İlaç Tanımları, Örnek Reçete (QR) |
 
-> İlk giriş sonrasında seed kullanıcıların şifreleri `PasswordHelper` aracılığıyla otomatik olarak salted `SHA-256` hash formatına yükseltilir.
+> İlk giriş sonrasında seed kullanıcıların şifreleri `PasswordHelper` aracılığıyla otomatik olarak `PBKDF2-SHA256` hash formatına yükseltilir ve durum çubuğunda varsayılan şifre uyarısı gösterilir.
 
 ---
 
