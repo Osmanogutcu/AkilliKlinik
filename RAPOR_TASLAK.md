@@ -24,7 +24,7 @@
 | **ORM & Veri Erişimi** | `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.16`), `Microsoft.EntityFrameworkCore.Tools` (`10.0.16`) | Code-First veritabanı tasarımı, LINQ sorguları, Migration yönetimi |
 | **Veritabanı** | Microsoft SQL Server (`.\SQLEXPRESS`, `AkilliKlinikDb`) | İlişkisel veri saklama, indeksleme ve transaction yönetimi |
 | **Yapılandırma** | `Microsoft.Extensions.Configuration.Json` (`10.0.16`) | `appsettings.json` üzerinden bağlantı dizesi ve AI ayarlarının okunması |
-| **Güvenlik** | `System.Security.Cryptography` (`Rfc2898DeriveBytes.Pbkdf2`, `SHA256`, `RandomNumberGenerator`, `CryptographicOperations.FixedTimeEquals`) | 100.000 iterasyonlu PBKDF2 parola hashleme, giriş deneme kilidi, Admin onaylı hesap oluşturma ve KVKK AI anonimleştirme |
+| **Güvenlik** | `System.Security.Cryptography` (`Rfc2898DeriveBytes.Pbkdf2`, `SHA256`, `RandomNumberGenerator`, `CryptographicOperations.FixedTimeEquals`) | 100.000 iterasyonlu PBKDF2 parola hashleme, giriş deneme kilidi, Admin onaylı hesap oluşturma ve AI promptlarında KVKK kısmi maskeleme |
 | **Yapay Zeka Entegrasyonu** | Yerel **Ollama** (`phi3.5`) ve **Google Gemini API** (`gemini-2.5-flash`) — `HttpClient` & `System.Text.Json` | Poliklinik/ön tanı önerisi, ilaç-alerji analizi, geçmiş özeti, hasta bilgilendirme notu ve doğal dil filtreleme |
 
 ---

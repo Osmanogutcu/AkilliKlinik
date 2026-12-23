@@ -88,7 +88,7 @@ public class RandevuService
 
             return (true, "Randevu başarıyla oluşturuldu.", new List<DateTime>());
         }
-        catch (Microsoft.Data.SqlClient.SqlException sqlEx) when (sqlEx.Number == 1205)
+        catch (Exception ex) when (ex.GetBaseException() is Microsoft.Data.SqlClient.SqlException { Number: 1205 })
         {
             return (false, "Aynı saat dilimi için eşzamanlı bir randevu işlemi algılandı. Lütfen saat uygunluğunu kontrol ederek tekrar deneyiniz.", new List<DateTime>());
         }
