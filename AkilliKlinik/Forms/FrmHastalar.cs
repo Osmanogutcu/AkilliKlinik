@@ -130,12 +130,22 @@ public class FrmHastalar : XtraForm
         };
         btnAiOzet.Click += BtnAiOzet_Click;
         pnlSag.Controls.Add(btnAiOzet);
-        y += 42;
+        y += 38;
+
+        var lblAiUyari = new LabelControl
+        {
+            Text = "Not: AI çıktıları yalnızca hekim değerlendirmesine yardımcı bilgilendirme amaçlıdır.",
+            Location = new Point(12, y)
+        };
+        lblAiUyari.Appearance.Font = new Font("Segoe UI", 8F, FontStyle.Italic);
+        lblAiUyari.Appearance.ForeColor = Color.DimGray;
+        pnlSag.Controls.Add(lblAiUyari);
+        y += 20;
 
         txtAiOzet = new MemoEdit
         {
             Location = new Point(12, y),
-            Size = new Size(375, 160)
+            Size = new Size(375, 150)
         };
         txtAiOzet.Properties.ReadOnly = true;
         pnlSag.Controls.Add(txtAiOzet);

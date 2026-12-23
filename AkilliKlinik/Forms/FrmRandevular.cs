@@ -199,9 +199,19 @@ public class FrmRandevular : XtraForm
         var lblAi = new LabelControl { Text = "Yapay Zeka Asistan Önerisi:", Location = new Point(12, y) };
         lblAi.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
         pnlSag.Controls.Add(lblAi);
-        y += 24;
+        y += 20;
 
-        txtAiOneri = new MemoEdit { Location = new Point(12, y), Size = new Size(365, 190) };
+        var lblAiUyari = new LabelControl
+        {
+            Text = "Not: AI çıktıları yalnızca hekim değerlendirmesine yardımcı bilgilendirme amaçlıdır.",
+            Location = new Point(12, y)
+        };
+        lblAiUyari.Appearance.Font = new Font("Segoe UI", 8F, FontStyle.Italic);
+        lblAiUyari.Appearance.ForeColor = Color.DimGray;
+        pnlSag.Controls.Add(lblAiUyari);
+        y += 20;
+
+        txtAiOneri = new MemoEdit { Location = new Point(12, y), Size = new Size(365, 175) };
         txtAiOneri.Properties.ReadOnly = true;
         pnlSag.Controls.Add(txtAiOneri);
 

@@ -234,9 +234,19 @@ public class FrmMuayeneRecete : XtraForm
         btnAiBilgilendirme.Click += BtnAiBilgilendirme_Click;
 
         pnlSag.Controls.AddRange(new Control[] { btnAiAnaliz, btnAiGecmis, btnAiBilgilendirme });
-        y += 40;
+        y += 36;
 
-        txtAiSonuc = new MemoEdit { Location = new Point(12, y), Size = new Size(650, 125) };
+        var lblAiUyari = new LabelControl
+        {
+            Text = "Not: Yapay zeka çıktıları yalnızca hekim değerlendirmesine yardımcı bilgilendirme amaçlıdır; kesin tıbbi tanı/reçete onayı yerine geçmez.",
+            Location = new Point(12, y)
+        };
+        lblAiUyari.Appearance.Font = new Font("Segoe UI", 8F, FontStyle.Italic);
+        lblAiUyari.Appearance.ForeColor = Color.DimGray;
+        pnlSag.Controls.Add(lblAiUyari);
+        y += 20;
+
+        txtAiSonuc = new MemoEdit { Location = new Point(12, y), Size = new Size(650, 120) };
         txtAiSonuc.Properties.ReadOnly = true;
         pnlSag.Controls.Add(txtAiSonuc);
 

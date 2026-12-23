@@ -78,7 +78,7 @@ public class KlinikAiService : IKlinikAiService
         string kronik = string.IsNullOrWhiteSpace(hasta.KronikHastaliklar) ? "Yok" : hasta.KronikHastaliklar;
 
         string prompt =
-            $"Sen bir klinik farmakoloji karar destek asistanısın. Yanıtını Türkçe, kısa ve maddeli ver.\n" +
+            $"Sen bir klinik farmakoloji karar destek asistanısın. Yanıtını Türkçe, kısa ve maddeli ver. Yanıtın yalnızca hekim değerlendirmesine yardımcı bilgilendirme niteliğinde olduğunu belirt.\n" +
             $"Hasta: Anonim Hasta (KVKK Maskeli), Yaş: {YasHesapla(hasta.DogumTarihi)}\n" +
             $"Bilinen Alerjiler: {alerjiler}\n" +
             $"Kronik Hastalıklar: {kronik}\n" +
@@ -104,7 +104,7 @@ public class KlinikAiService : IKlinikAiService
             $"- Tarih: {m.MuayeneTarihi:dd.MM.yyyy}, Tanı Kodu: {m.TaniKodu}, Teşhis: {m.Teshis}, Doktor Notu: {m.DoktorNotu ?? "Yok"}");
 
         string prompt =
-            $"Sen bir klinik karar destek asistanısın. Yanıtını Türkçe, kısa ve hekim için hızlı okunabilir bir özet olarak ver.\n" +
+            $"Sen bir klinik karar destek asistanısın. Yanıtını Türkçe, kısa ve hekim için hızlı okunabilir bir özet olarak ver. Özetin yalnızca hekim değerlendirmesine yardımcı bilgilendirme niteliğinde olduğunu belirt.\n" +
             $"Hasta: Anonim Hasta (KVKK Maskeli), Yaş: {YasHesapla(hasta.DogumTarihi)}, Kan Grubu: {hasta.KanGrubu}\n" +
             $"Alerjiler: {hasta.Alerjiler ?? "Yok"}\n" +
             $"Kronik Hastalıklar: {hasta.KronikHastaliklar ?? "Yok"}\n" +
@@ -134,7 +134,7 @@ public class KlinikAiService : IKlinikAiService
         string kronik = string.IsNullOrWhiteSpace(hasta.KronikHastaliklar) ? "Yok" : hasta.KronikHastaliklar;
 
         string prompt =
-            $"Sen bir klinik hasta bilgilendirme asistanısın. Tıbbi terimleri sadeleştirerek hastanın kolayca anlayacağı, sıcak, net ve maddeli bir Türkçe bilgilendirme notu yaz.\n" +
+            $"Sen bir klinik hasta bilgilendirme asistanısın. Tıbbi terimleri sadeleştirerek hastanın kolayca anlayacağı, sıcak, net ve maddeli bir Türkçe bilgilendirme notu yaz. Bu notun hekim tavsiyesinin yerine geçmediğini, yalnızca bilgilendirme amaçlı olduğunu belirt.\n" +
             $"Hasta: Anonim Hasta (KVKK Maskeli), Yaş: {YasHesapla(hasta.DogumTarihi)}\n" +
             $"Teşhis: {teshis}\n" +
             $"Yazılan İlaçlar: {ilacBilgisi}\n" +
