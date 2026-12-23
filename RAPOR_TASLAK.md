@@ -78,7 +78,7 @@ Projede Nesne Yönelimli Programlama (OOP) ilkeleri doğrudan alan modelleri ve 
 - **Soyutlama (Abstraction):** `Entities/Kisi.cs` soyut (`abstract`) taban sınıf olarak tanımlanmış ve alt sınıfların kendi rol bilgisini üretmesini zorunlu kılan `public abstract string RolBilgisiGetir();` metodunu içermiştir.
 - **Kalıtım (Inheritance):** `Hasta : Kisi` ve `Doktor : Kisi` sınıfları ortak kimlik bilgilerini (`Id`, `TCKimlik`, `Ad`, `Soyad`, `Telefon`, `DogumTarihi`, `TamAd`) `Kisi` sınıfından devralır; yalnızca kendilerine özgü alanları (`KanGrubu`, `Alerjiler`, `Unvan`, `Brans`, `MuayeneUcreti` vb.) ekler.
 - **Kapsülleme (Encapsulation):** `Kisi.TCKimlik` özelliği özel `_tcKimlik` alanı üzerinden kapsüllenmiş; `set` bloğunda 11 hane ve yalnızca rakam doğrulaması yapılarak geçersiz atamalarda `ArgumentException` fırlatılmıştır. Ek olarak `HastaService.TcKimlikGecerliMi` metodu resmi TC Kimlik Mod 10 algoritmasını uygular.
-- **Polimorfizm (Polymorphism):** `Hasta` ve `Doktor` sınıfları `RolBilgisiGetir()` metodunu kendi bağlamlarına göre `override` ederek farklı formatlarda bilgi döndürür.
+- **Polimorfizm (Polymorphism):** `Hasta` ve `Doktor` sınıfları `RolBilgisiGetir()` metodunu kendi bağlamlarına göre `override` ederek farklı formatlarda bilgi döndürür; `FrmDashboard` üzerindeki **Klinik Kişi Özeti** butonunda tüm doktor ve hastalar ortak `IEnumerable<Kisi>` koleksiyonunda birleştirilip `k.RolBilgisiGetir()` polimorfik olarak çalıştırılır.
 - **Arayüzler (Interfaces):**
   - `IRepository<T>`: Generic veri erişim sözleşmesi (`GetAll`, `GetById`, `Find`, `Add`, `Update`, `Delete`).
   - `IKlinikAiService`: Yapay zeka karar destek yeteneklerinin sözleşmesi.

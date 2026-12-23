@@ -99,7 +99,16 @@ public class FrmDashboard : XtraForm
         };
         btnYenile.Click += (_, _) => VerileriYukle();
 
+        var btnKisiOzeti = new SimpleButton
+        {
+            Text = "Klinik Kişi Özeti",
+            Dock = DockStyle.Right,
+            Width = 145
+        };
+        btnKisiOzeti.Click += BtnKisiOzeti_Click;
+
         pnlBaslik.Controls.Add(btnYenile);
+        pnlBaslik.Controls.Add(btnKisiOzeti);
         pnlBaslik.Controls.Add(lblListeBaslik);
 
         gridBugunkuRandevular = new GridControl { Dock = DockStyle.Fill };
@@ -226,5 +235,28 @@ public class FrmDashboard : XtraForm
             sIlac.Points.Add(new SeriesPoint(item.IlacAdi, item.YazilmaSayisi));
         }
         chartSikIlaclar.Series.Add(sIlac);
+    }
+
+    private void BtnKisiOzeti_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            IEnumerable<Kisi> kisiler = _doktorService.TumDoktorlariGetir()
+                .Cast<Kisi>()
+                .Concat(_hastaService.TumHastalariGetir());
+
+            string liste = string.Join(Environment.NewLine, kisiler.Select(k => "• " + k.RolBilgisiGetir()));
+
+            if (string.IsNullOrWhiteSpace(liste))
+            {
+                liste = "Sistemde kayıtlı doktor veya hasta bulunmamaktadır.";
+            }
+
+            XtraMessageBox.Show(liste, "Klinik Kişi Özeti (Polimorfizm - RolBilgisiGetir)", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show($"Kişi özeti hazırlanırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 }
