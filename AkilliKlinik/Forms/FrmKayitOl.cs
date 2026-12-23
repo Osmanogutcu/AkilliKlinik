@@ -1,19 +1,21 @@
 using AkilliKlinik.Entities;
 using AkilliKlinik.Services;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
 
 namespace AkilliKlinik.Forms;
 
-public class FrmKayitOl : Form
+public class FrmKayitOl : XtraForm
 {
     private readonly KullaniciService _kullaniciService = new();
     private readonly DoktorService _doktorService = new();
 
-    private TextBox txtKullaniciAdi = null!;
-    private TextBox txtSifre = null!;
-    private TextBox txtSifreTekrar = null!;
-    private ComboBox cmbRol = null!;
-    private ComboBox cmbDoktor = null!;
-    private Label lblDurum = null!;
+    private TextEdit txtKullaniciAdi = null!;
+    private TextEdit txtSifre = null!;
+    private TextEdit txtSifreTekrar = null!;
+    private ComboBoxEdit cmbRol = null!;
+    private LookUpEdit lueDoktor = null!;
+    private LabelControl lblDurum = null!;
 
     public string OlusturulanKullaniciAdi { get; private set; } = string.Empty;
 
@@ -30,93 +32,79 @@ public class FrmKayitOl : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(430, 360);
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 10F);
+        ClientSize = new Size(440, 365);
 
-        var lblBaslik = new Label
+        var lblBaslik = new LabelControl
         {
             Text = "Yeni Hesap Oluştur",
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(26, 82, 118),
-            AutoSize = false,
-            TextAlign = ContentAlignment.MiddleCenter,
+            AutoSizeMode = LabelAutoSizeMode.None,
             Location = new Point(20, 16),
-            Size = new Size(390, 32)
+            Size = new Size(400, 32)
         };
+        lblBaslik.Appearance.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
+        lblBaslik.Appearance.ForeColor = Color.FromArgb(26, 82, 118);
+        lblBaslik.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
 
         int y = 62;
 
-        Controls.Add(new Label { Text = "Kullanıcı Adı:", Location = new Point(30, y + 3), Size = new Size(125, 25) });
-        txtKullaniciAdi = new TextBox { Location = new Point(160, y), Size = new Size(230, 28) };
+        Controls.Add(new LabelControl { Text = "Kullanıcı Adı:", Location = new Point(30, y + 4), Size = new Size(120, 22) });
+        txtKullaniciAdi = new TextEdit { Location = new Point(160, y), Size = new Size(240, 28) };
         Controls.Add(txtKullaniciAdi);
         y += 40;
 
-        Controls.Add(new Label { Text = "Şifre:", Location = new Point(30, y + 3), Size = new Size(125, 25) });
-        txtSifre = new TextBox { Location = new Point(160, y), Size = new Size(230, 28), UseSystemPasswordChar = true };
+        Controls.Add(new LabelControl { Text = "Şifre:", Location = new Point(30, y + 4), Size = new Size(120, 22) });
+        txtSifre = new TextEdit { Location = new Point(160, y), Size = new Size(240, 28) };
+        txtSifre.Properties.UseSystemPasswordChar = true;
         Controls.Add(txtSifre);
         y += 40;
 
-        Controls.Add(new Label { Text = "Şifre Tekrar:", Location = new Point(30, y + 3), Size = new Size(125, 25) });
-        txtSifreTekrar = new TextBox { Location = new Point(160, y), Size = new Size(230, 28), UseSystemPasswordChar = true };
+        Controls.Add(new LabelControl { Text = "Şifre Tekrar:", Location = new Point(30, y + 4), Size = new Size(120, 22) });
+        txtSifreTekrar = new TextEdit { Location = new Point(160, y), Size = new Size(240, 28) };
+        txtSifreTekrar.Properties.UseSystemPasswordChar = true;
         Controls.Add(txtSifreTekrar);
         y += 40;
 
-        Controls.Add(new Label { Text = "Rol:", Location = new Point(30, y + 3), Size = new Size(125, 25) });
-        cmbRol = new ComboBox
-        {
-            Location = new Point(160, y),
-            Size = new Size(230, 28),
-            DropDownStyle = ComboBoxStyle.DropDownList
-        };
-        cmbRol.Items.Add(KullaniciRolu.Sekreter);
-        cmbRol.Items.Add(KullaniciRolu.Doktor);
+        Controls.Add(new LabelControl { Text = "Rol:", Location = new Point(30, y + 4), Size = new Size(120, 22) });
+        cmbRol = new ComboBoxEdit { Location = new Point(160, y), Size = new Size(240, 28) };
+        cmbRol.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        cmbRol.Properties.Items.Add(KullaniciRolu.Sekreter);
+        cmbRol.Properties.Items.Add(KullaniciRolu.Doktor);
         cmbRol.SelectedIndex = 0;
         cmbRol.SelectedIndexChanged += (_, _) => DoktorSecimiGuncelle();
         Controls.Add(cmbRol);
         y += 40;
 
-        Controls.Add(new Label { Text = "Bağlı Doktor:", Location = new Point(30, y + 3), Size = new Size(125, 25) });
-        cmbDoktor = new ComboBox
-        {
-            Location = new Point(160, y),
-            Size = new Size(230, 28),
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Enabled = false
-        };
-        Controls.Add(cmbDoktor);
+        Controls.Add(new LabelControl { Text = "Bağlı Doktor:", Location = new Point(30, y + 4), Size = new Size(120, 22) });
+        lueDoktor = new LookUpEdit { Location = new Point(160, y), Size = new Size(240, 28), Enabled = false };
+        lueDoktor.Properties.NullText = "Doktor seçiniz...";
+        Controls.Add(lueDoktor);
         y += 38;
 
-        lblDurum = new Label
+        lblDurum = new LabelControl
         {
             Text = string.Empty,
-            ForeColor = Color.Firebrick,
+            AutoSizeMode = LabelAutoSizeMode.None,
             Location = new Point(30, y),
-            Size = new Size(360, 32),
-            TextAlign = ContentAlignment.MiddleCenter
+            Size = new Size(370, 30)
         };
+        lblDurum.Appearance.ForeColor = Color.Firebrick;
+        lblDurum.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
         Controls.Add(lblDurum);
-        y += 40;
+        y += 38;
 
-        var btnKayitOl = new Button
+        var btnKayitOl = new SimpleButton
         {
             Text = "Kayıt Ol",
             Location = new Point(160, y),
-            Size = new Size(110, 36),
-            BackColor = Color.FromArgb(39, 174, 96),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Size = new Size(115, 36)
         };
         btnKayitOl.Click += BtnKayitOl_Click;
 
-        var btnVazgec = new Button
+        var btnVazgec = new SimpleButton
         {
             Text = "Vazgeç",
-            Location = new Point(280, y),
-            Size = new Size(110, 36),
-            BackColor = Color.FromArgb(149, 165, 166),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Location = new Point(285, y),
+            Size = new Size(115, 36)
         };
         btnVazgec.Click += (_, _) =>
         {
@@ -137,21 +125,27 @@ public class FrmKayitOl : Form
         try
         {
             var doktorlar = _doktorService.TumDoktorlariGetir();
-            cmbDoktor.DataSource = doktorlar.Select(d => new { d.Id, Ad = $"{d.Unvan} {d.TamAd} ({d.Brans})" }).ToList();
-            cmbDoktor.DisplayMember = "Ad";
-            cmbDoktor.ValueMember = "Id";
+            lueDoktor.Properties.DataSource = doktorlar.Select(d => new { d.Id, Ad = $"{d.Unvan} {d.TamAd} ({d.Brans})" }).ToList();
+            lueDoktor.Properties.DisplayMember = "Ad";
+            lueDoktor.Properties.ValueMember = "Id";
+            lueDoktor.Properties.Columns.Clear();
+            lueDoktor.Properties.Columns.Add(new LookUpColumnInfo("Ad", "Doktor"));
+            if (doktorlar.Any())
+            {
+                lueDoktor.EditValue = doktorlar[0].Id;
+            }
             DoktorSecimiGuncelle();
         }
         catch (Exception ex)
         {
-            lblDurum.Text = ex.Message;
+            XtraMessageBox.Show($"Doktorlar yüklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void DoktorSecimiGuncelle()
     {
         bool doktorMu = cmbRol.SelectedItem is KullaniciRolu rol && rol == KullaniciRolu.Doktor;
-        cmbDoktor.Enabled = doktorMu;
+        lueDoktor.Enabled = doktorMu;
     }
 
     private void BtnKayitOl_Click(object? sender, EventArgs e)
@@ -165,7 +159,7 @@ public class FrmKayitOl : Form
                 return;
             }
 
-            if (rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue == null)
+            if (rol == KullaniciRolu.Doktor && lueDoktor.EditValue == null)
             {
                 lblDurum.Text = "Sistemde seçilebilir doktor kaydı bulunmamaktadır.";
                 return;
@@ -176,8 +170,8 @@ public class FrmKayitOl : Form
                 KullaniciAdi = txtKullaniciAdi.Text.Trim(),
                 Sifre = txtSifre.Text,
                 Rol = rol,
-                DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
-                    ? Convert.ToInt32(cmbDoktor.SelectedValue)
+                DoktorId = rol == KullaniciRolu.Doktor && lueDoktor.EditValue != null
+                    ? Convert.ToInt32(lueDoktor.EditValue)
                     : null
             };
 
@@ -188,7 +182,7 @@ public class FrmKayitOl : Form
                 return;
             }
 
-            MessageBox.Show("Hesabınız başarıyla oluşturuldu. Giriş yapabilirsiniz.", "Kayıt Başarılı",
+            XtraMessageBox.Show("Hesabınız başarıyla oluşturuldu. Giriş yapabilirsiniz.", "Kayıt Başarılı",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             OlusturulanKullaniciAdi = kullanici.KullaniciAdi;
@@ -197,8 +191,7 @@ public class FrmKayitOl : Form
         }
         catch (Exception ex)
         {
-            lblDurum.Text = $"Kayıt işlemi sırasında hata oluştu: {ex.Message}";
+            XtraMessageBox.Show($"Kayıt işlemi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }
-

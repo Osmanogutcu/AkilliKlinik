@@ -6,6 +6,8 @@ namespace AkilliKlinik.Services;
 
 public class DoktorService
 {
+    private readonly AuditLogService _auditLogService = new();
+    private readonly HastaService _hastaService = new();
     public List<Doktor> TumDoktorlariGetir()
     {
         try
@@ -78,6 +80,11 @@ public class DoktorService
     {
         try
         {
+            if (!_hastaService.TcKimlikGecerliMi(doktor.TCKimlik))
+            {
+                return (false, "Geçersiz TC Kimlik numarası. Lütfen 11 haneli geçerli bir TC Kimlik numarası giriniz.");
+            }
+
             if (string.IsNullOrWhiteSpace(doktor.Ad) || string.IsNullOrWhiteSpace(doktor.Soyad) || string.IsNullOrWhiteSpace(doktor.Brans))
             {
                 return (false, "Doktor adı, soyadı ve branş alanları zorunludur.");
@@ -92,6 +99,7 @@ public class DoktorService
 
             var repository = new Repository<Doktor>(context);
             repository.Add(doktor);
+            _auditLogService.LogKaydet("Doktor Ekleme", $"{doktor.Unvan} {doktor.TamAd} ({doktor.Brans}) doktor kaydı oluşturuldu.");
             return (true, "Doktor kaydı başarıyla oluşturuldu.");
         }
         catch (Exception ex)
@@ -110,6 +118,17 @@ public class DoktorService
             }
 
             using var context = new AppDbContext();
+            var mevcutKayit = context.Doktorlar.AsNoTracking().FirstOrDefault(d => d.Id == doktor.Id);
+            if (mevcutKayit == null)
+            {
+                return (false, "Güncellenecek doktor kaydı bulunamadı.");
+            }
+
+            if (mevcutKayit.TCKimlik != doktor.TCKimlik && !_hastaService.TcKimlikGecerliMi(doktor.TCKimlik))
+            {
+                return (false, "Geçersiz TC Kimlik numarası. Lütfen 11 haneli geçerli bir TC Kimlik numarası giriniz.");
+            }
+
             bool baskaKayittaVar = context.Kisiler.Any(k => k.TCKimlik == doktor.TCKimlik && k.Id != doktor.Id);
             if (baskaKayittaVar)
             {
@@ -118,6 +137,7 @@ public class DoktorService
 
             var repository = new Repository<Doktor>(context);
             repository.Update(doktor);
+            _auditLogService.LogKaydet("Doktor Güncelleme", $"{doktor.Unvan} {doktor.TamAd} (Id: {doktor.Id}, Branş: {doktor.Brans}) doktor bilgileri güncellendi.");
             return (true, "Doktor bilgileri başarıyla güncellendi.");
         }
         catch (Exception ex)
@@ -137,8 +157,13 @@ public class DoktorService
                 return (false, "Randevu kaydı bulunan bir doktor silinemez.");
             }
 
+            var doktor = context.Doktorlar.Find(id);
             var repository = new Repository<Doktor>(context);
             repository.Delete(id);
+            if (doktor != null)
+            {
+                _auditLogService.LogKaydet("Doktor Silme", $"{doktor.Unvan} {doktor.TamAd} (TC: {doktor.TCKimlik}, Id: {id}) kaydı silindi.");
+            }
             return (true, "Doktor kaydı başarıyla silindi.");
         }
         catch (DbUpdateException ex)

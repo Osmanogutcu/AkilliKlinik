@@ -7,6 +7,15 @@ namespace AkilliKlinik.Services;
 public class RandevuService
 {
     private readonly AuditLogService _auditLogService = new();
+
+    public static string DurumMetni(RandevuDurumu durum) => durum switch
+    {
+        RandevuDurumu.Bekliyor => "Bekliyor",
+        RandevuDurumu.Muayenede => "Muayenede",
+        RandevuDurumu.Tamamlandi => "Tamamlandı",
+        RandevuDurumu.IptalEdildi => "İptal Edildi",
+        _ => durum.ToString()
+    };
     public (bool Basarili, string Mesaj, List<DateTime> OnerilenSaatler) RandevuOlustur(Randevu randevu)
     {
         try
@@ -37,9 +46,26 @@ public class RandevuService
                 return (false, $"Seçilen doktorun bu 30 dakikalık saat diliminde aktif bir randevusu bulunmaktadır.{oneriMetni}", bosSaatler);
             }
 
+            var hastaAktifRandevulari = context.Randevular
+                .AsNoTracking()
+                .Where(r => r.HastaId == randevu.HastaId
+                            && r.Durum != RandevuDurumu.IptalEdildi
+                            && r.RandevuTarihi >= gunBaslangic
+                            && r.RandevuTarihi < gunBitis)
+                .ToList();
+
+            bool hastaCakismaVar = hastaAktifRandevulari.Any(r =>
+                Math.Abs((r.RandevuTarihi - randevu.RandevuTarihi).TotalMinutes) < 30);
+
+            if (hastaCakismaVar)
+            {
+                return (false, "Seçilen hastanın aynı 30 dakikalık saat diliminde başka bir aktif randevusu bulunmaktadır.", new List<DateTime>());
+            }
+
             randevu.Durum = RandevuDurumu.Bekliyor;
             var repository = new Repository<Randevu>(context);
             repository.Add(randevu);
+            _auditLogService.LogKaydet("Randevu Oluşturma", $"Randevu Id: {randevu.Id}, Hasta Id: {randevu.HastaId}, Doktor Id: {randevu.DoktorId}, Tarih: {randevu.RandevuTarihi:dd.MM.yyyy HH:mm}");
 
             return (true, "Randevu başarıyla oluşturuldu.", new List<DateTime>());
         }
@@ -111,11 +137,26 @@ public class RandevuService
                 return (false, "Randevu kaydı bulunamadı.");
             }
 
+            if (randevu.Durum == RandevuDurumu.Tamamlandi)
+            {
+                return (false, "Tamamlanmış bir randevunun durumu değiştirilemez veya iptal edilemez.");
+            }
+
+            if (randevu.Durum == RandevuDurumu.IptalEdildi && yeniDurum != RandevuDurumu.IptalEdildi)
+            {
+                return (false, "İptal edilmiş bir randevu muayeneye alınamaz. Lütfen yeni bir randevu oluşturunuz.");
+            }
+
+            if (randevu.Durum == yeniDurum)
+            {
+                return (false, $"Randevu zaten '{DurumMetni(yeniDurum)}' durumunda.");
+            }
+
             randevu.Durum = yeniDurum;
             context.SaveChanges();
             string islemTuru = yeniDurum == RandevuDurumu.IptalEdildi ? "Randevu İptali" : "Randevu Durum Güncelleme";
-            _auditLogService.LogKaydet(islemTuru, $"Randevu Id: {randevuId} durumu '{yeniDurum}' olarak güncellendi.");
-            return (true, $"Randevu durumu '{yeniDurum}' olarak güncellendi.");
+            _auditLogService.LogKaydet(islemTuru, $"Randevu Id: {randevuId} durumu '{DurumMetni(yeniDurum)}' olarak güncellendi.");
+            return (true, $"Randevu durumu '{DurumMetni(yeniDurum)}' olarak güncellendi.");
         }
         catch (Exception ex)
         {

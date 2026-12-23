@@ -123,6 +123,7 @@ public class KullaniciService
             mevcut.DoktorId = kullanici.Rol == KullaniciRolu.Doktor ? kullanici.DoktorId : null;
 
             context.SaveChanges();
+            _auditLogService.LogKaydet("Kullanıcı Güncelleme", $"'{mevcut.KullaniciAdi}' (Id: {mevcut.Id}, Rol: {mevcut.Rol}) hesabı güncellendi.");
             return (true, "Kullanıcı bilgileri başarıyla güncellendi.");
         }
         catch (Exception ex)

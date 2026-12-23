@@ -63,6 +63,16 @@ public class MuayeneReceteService
                 return (false, "İlgili randevu kaydı bulunamadı.", null);
             }
 
+            if (randevu.Durum == RandevuDurumu.IptalEdildi)
+            {
+                return (false, "İptal edilmiş bir randevu için muayene kaydı oluşturulamaz.", null);
+            }
+
+            if (randevu.Durum == RandevuDurumu.Tamamlandi || context.Muayeneler.Any(m => m.RandevuId == muayene.RandevuId))
+            {
+                return (false, "Bu randevuya ait tamamlanmış bir muayene kaydı zaten bulunmaktadır.", null);
+            }
+
             if (string.IsNullOrWhiteSpace(muayene.Teshis))
             {
                 return (false, "Teşhis alanı boş bırakılamaz.", null);
@@ -194,6 +204,37 @@ public class MuayeneReceteService
         catch (Exception ex)
         {
             throw new Exception($"Reçete bilgisi getirilirken hata oluştu: {ex.Message}", ex);
+        }
+    }
+
+    public List<Recete> TumReceteleriGetir(int? doktorId = null)
+    {
+        try
+        {
+            using var context = new AppDbContext();
+            IQueryable<Recete> sorgu = context.Receteler
+                .Include(r => r.Muayene)
+                    .ThenInclude(m => m!.Randevu)
+                        .ThenInclude(rn => rn!.Hasta)
+                .Include(r => r.Muayene)
+                    .ThenInclude(m => m!.Randevu)
+                        .ThenInclude(rn => rn!.Doktor)
+                .Include(r => r.ReceteDetaylari)
+                    .ThenInclude(rd => rd.Ilac)
+                .AsNoTracking();
+
+            if (doktorId.HasValue)
+            {
+                sorgu = sorgu.Where(r => r.Muayene != null && r.Muayene.Randevu != null && r.Muayene.Randevu.DoktorId == doktorId.Value);
+            }
+
+            return sorgu
+                .OrderByDescending(r => r.OlusturmaTarihi)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"Reçete listesi getirilirken hata oluştu: {ex.Message}", ex);
         }
     }
 }

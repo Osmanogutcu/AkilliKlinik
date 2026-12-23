@@ -1,19 +1,28 @@
 using AkilliKlinik.Entities;
+using AkilliKlinik.Interfaces;
 using AkilliKlinik.Services;
+using DevExpress.XtraCharts;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 
 namespace AkilliKlinik.Forms;
 
-public class FrmDashboard : Form
+public class FrmDashboard : XtraForm
 {
     private readonly HastaService _hastaService = new();
     private readonly DoktorService _doktorService = new();
     private readonly RandevuService _randevuService = new();
+    private readonly IRaporVeriService _raporVeriService = new RaporVeriService();
 
-    private Label lblToplamHasta = null!;
-    private Label lblToplamDoktor = null!;
-    private Label lblBugunkuRandevu = null!;
-    private Label lblBekleyenRandevu = null!;
-    private DataGridView dgvBugunkuRandevular = null!;
+    private LabelControl lblToplamHasta = null!;
+    private LabelControl lblToplamDoktor = null!;
+    private LabelControl lblBugunkuRandevu = null!;
+    private LabelControl lblBekleyenRandevu = null!;
+    private ChartControl chartBransRandevu = null!;
+    private ChartControl chartSikIlaclar = null!;
+    private GridControl gridBugunkuRandevular = null!;
+    private GridView viewBugunkuRandevular = null!;
 
     public FrmDashboard()
     {
@@ -23,18 +32,16 @@ public class FrmDashboard : Form
 
     private void InitializeLayout()
     {
-        BackColor = Color.FromArgb(242, 245, 249);
-        Font = new Font("Segoe UI", 10F);
+        Text = "Klinik Özet Paneli";
 
         var pnlKartlar = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 120,
+            Height = 105,
             ColumnCount = 4,
             RowCount = 1,
             Padding = new Padding(4)
         };
-
         for (int i = 0; i < 4; i++)
         {
             pnlKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
@@ -43,64 +50,76 @@ public class FrmDashboard : Form
         lblToplamHasta = KartOlustur(pnlKartlar, 0, "Toplam Hasta", Color.FromArgb(41, 128, 185));
         lblToplamDoktor = KartOlustur(pnlKartlar, 1, "Toplam Doktor", Color.FromArgb(39, 174, 96));
         lblBugunkuRandevu = KartOlustur(pnlKartlar, 2, "Bugünkü Randevular", Color.FromArgb(142, 68, 173));
-        lblBekleyenRandevu = KartOlustur(pnlKartlar, 3, "Bekleyen Randevular", Color.FromArgb(230, 126, 34));
+        lblBekleyenRandevu = KartOlustur(pnlKartlar, 3, "Aktif Bekleyen / Muayenede", Color.FromArgb(230, 126, 34));
 
-        var pnlAlt = new Panel
+        var pnlGrafikler = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 260,
+            ColumnCount = 2,
+            RowCount = 1,
+            Padding = new Padding(4)
+        };
+        pnlGrafikler.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        pnlGrafikler.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+
+        chartBransRandevu = new ChartControl { Dock = DockStyle.Fill, Margin = new Padding(6) };
+        chartBransRandevu.Titles.Add(new ChartTitle { Text = "Branş Bazlı Randevu Sayıları" });
+
+        chartSikIlaclar = new ChartControl { Dock = DockStyle.Fill, Margin = new Padding(6) };
+        chartSikIlaclar.Titles.Add(new ChartTitle { Text = "En Sık Yazılan İlaçlar" });
+
+        pnlGrafikler.Controls.Add(chartBransRandevu, 0, 0);
+        pnlGrafikler.Controls.Add(chartSikIlaclar, 1, 0);
+
+        var pnlAlt = new PanelControl
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(8, 12, 8, 8)
+            Padding = new Padding(8)
         };
 
         var pnlBaslik = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 40
+            Height = 38
         };
 
-        var lblListeBaslik = new Label
+        var lblListeBaslik = new LabelControl
         {
             Text = $"Bugünkü Randevular ({DateTime.Today:dd.MM.yyyy})",
-            Dock = DockStyle.Left,
-            Width = 350,
-            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(44, 62, 80),
-            TextAlign = ContentAlignment.MiddleLeft
+            Location = new Point(4, 8)
         };
+        lblListeBaslik.Appearance.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
 
-        var btnYenile = new Button
+        var btnYenile = new SimpleButton
         {
             Text = "Yenile",
             Dock = DockStyle.Right,
-            Width = 100,
-            BackColor = Color.FromArgb(26, 82, 118),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Width = 100
         };
         btnYenile.Click += (_, _) => VerileriYukle();
 
         pnlBaslik.Controls.Add(btnYenile);
         pnlBaslik.Controls.Add(lblListeBaslik);
 
-        dgvBugunkuRandevular = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle
-        };
+        gridBugunkuRandevular = new GridControl { Dock = DockStyle.Fill };
+        viewBugunkuRandevular = new GridView(gridBugunkuRandevular);
+        gridBugunkuRandevular.MainView = viewBugunkuRandevular;
+        viewBugunkuRandevular.OptionsBehavior.Editable = false;
+        viewBugunkuRandevular.OptionsFind.AlwaysVisible = true;
+        viewBugunkuRandevular.OptionsView.ShowAutoFilterRow = true;
+        viewBugunkuRandevular.OptionsView.ShowGroupPanel = true;
+        viewBugunkuRandevular.OptionsView.ColumnAutoWidth = true;
 
-        pnlAlt.Controls.Add(dgvBugunkuRandevular);
+        pnlAlt.Controls.Add(gridBugunkuRandevular);
         pnlAlt.Controls.Add(pnlBaslik);
 
         Controls.Add(pnlAlt);
+        Controls.Add(pnlGrafikler);
         Controls.Add(pnlKartlar);
     }
 
-    private Label KartOlustur(TableLayoutPanel parent, int kolon, string baslik, Color renk)
+    private LabelControl KartOlustur(TableLayoutPanel parent, int kolon, string baslik, Color renk)
     {
         var kart = new Panel
         {
@@ -110,23 +129,24 @@ public class FrmDashboard : Form
             Padding = new Padding(12)
         };
 
-        var lblBaslik = new Label
+        var lblBaslik = new LabelControl
         {
             Text = baslik,
             Dock = DockStyle.Top,
-            Height = 28,
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI", 10F, FontStyle.Regular)
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Height = 24
         };
+        lblBaslik.Appearance.ForeColor = Color.White;
+        lblBaslik.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
 
-        var lblDeger = new Label
+        var lblDeger = new LabelControl
         {
             Text = "0",
             Dock = DockStyle.Fill,
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI", 24F, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSizeMode = LabelAutoSizeMode.None
         };
+        lblDeger.Appearance.ForeColor = Color.White;
+        lblDeger.Appearance.Font = new Font("Segoe UI", 22F, FontStyle.Bold);
 
         kart.Controls.Add(lblDeger);
         kart.Controls.Add(lblBaslik);
@@ -144,15 +164,18 @@ public class FrmDashboard : Form
                 ? AuthService.AktifKullanici.DoktorId
                 : null;
 
-            var bugunkuRandevular = _randevuService.RandevulariFiltrele(doktorFiltre, DateTime.Today);
-            var bekleyenler = bugunkuRandevular.Where(r => r.Durum == RandevuDurumu.Bekliyor).ToList();
+            var tumRandevular = _randevuService.RandevulariFiltrele(doktorFiltre);
+            var bugunkuRandevular = tumRandevular.Where(r => r.RandevuTarihi.Date == DateTime.Today).ToList();
+            var bekleyenler = tumRandevular
+                .Where(r => r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Muayenede)
+                .ToList();
 
             lblToplamHasta.Text = hastalar.Count.ToString();
             lblToplamDoktor.Text = doktorlar.Count.ToString();
             lblBugunkuRandevu.Text = bugunkuRandevular.Count.ToString();
             lblBekleyenRandevu.Text = bekleyenler.Count.ToString();
 
-            dgvBugunkuRandevular.DataSource = bugunkuRandevular.Select(r => new
+            gridBugunkuRandevular.DataSource = bugunkuRandevular.Select(r => new
             {
                 r.Id,
                 Saat = r.RandevuTarihi.ToString("HH:mm"),
@@ -160,13 +183,48 @@ public class FrmDashboard : Form
                 Doktor = r.Doktor != null ? $"{r.Doktor.Unvan} {r.Doktor.TamAd}" : string.Empty,
                 Brans = r.Doktor?.Brans ?? string.Empty,
                 r.Sikayet,
-                Durum = r.Durum.ToString()
+                Durum = RandevuService.DurumMetni(r.Durum)
             }).ToList();
+
+            GridUiHelper.GorunumuDuzenle(viewBugunkuRandevular);
+            GrafikleriYukle();
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Dashboard verileri yüklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Dashboard verileri yüklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
-}
 
+    private void GrafikleriYukle()
+    {
+        var bransVerileri = _raporVeriService.BransBazliRandevuSayilariGetir();
+        chartBransRandevu.Series.Clear();
+        var sToplam = new Series("Toplam Randevu", ViewType.Bar)
+        {
+            LabelsVisibility = DevExpress.Utils.DefaultBoolean.True
+        };
+        var sTamamlanan = new Series("Tamamlanan", ViewType.Bar)
+        {
+            LabelsVisibility = DevExpress.Utils.DefaultBoolean.True
+        };
+        foreach (var item in bransVerileri)
+        {
+            sToplam.Points.Add(new SeriesPoint(item.Brans, item.ToplamRandevu));
+            sTamamlanan.Points.Add(new SeriesPoint(item.Brans, item.TamamlananRandevu));
+        }
+        chartBransRandevu.Series.Add(sToplam);
+        chartBransRandevu.Series.Add(sTamamlanan);
+
+        var ilacVerileri = _raporVeriService.EnSikYazilanIlaclariGetir(10);
+        chartSikIlaclar.Series.Clear();
+        var sIlac = new Series("Yazılma Sayısı", ViewType.Bar)
+        {
+            LabelsVisibility = DevExpress.Utils.DefaultBoolean.True
+        };
+        foreach (var item in ilacVerileri)
+        {
+            sIlac.Points.Add(new SeriesPoint(item.IlacAdi, item.YazilmaSayisi));
+        }
+        chartSikIlaclar.Series.Add(sIlac);
+    }
+}

@@ -1,20 +1,24 @@
 using AkilliKlinik.Entities;
 using AkilliKlinik.Services;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 
 namespace AkilliKlinik.Forms;
 
-public class FrmKullanicilar : Form
+public class FrmKullanicilar : XtraForm
 {
     private readonly KullaniciService _kullaniciService = new();
     private readonly DoktorService _doktorService = new();
 
-    private DataGridView dgvKullanicilar = null!;
-    private TextBox txtKullaniciAdi = null!;
-    private TextBox txtSifre = null!;
-    private TextBox txtSifreTekrar = null!;
-    private ComboBox cmbRol = null!;
-    private ComboBox cmbDoktor = null!;
-    private Label lblSifreNot = null!;
+    private GridControl gridKullanicilar = null!;
+    private GridView viewKullanicilar = null!;
+    private TextEdit txtKullaniciAdi = null!;
+    private TextEdit txtSifre = null!;
+    private TextEdit txtSifreTekrar = null!;
+    private ComboBoxEdit cmbRol = null!;
+    private LookUpEdit lueDoktor = null!;
 
     private List<Kullanici> _kullanicilar = new();
     private List<Doktor> _doktorlar = new();
@@ -28,109 +32,94 @@ public class FrmKullanicilar : Form
 
     private void InitializeLayout()
     {
-        BackColor = Color.FromArgb(242, 245, 249);
-        Font = new Font("Segoe UI", 9.5F);
+        Text = "Kullanıcı Yönetimi";
 
-        var split = new SplitContainer
+        var split = new SplitContainerControl
         {
             Dock = DockStyle.Fill,
-            Orientation = Orientation.Vertical,
-            SplitterDistance = 540
+            Horizontal = true,
+            SplitterPosition = 580
         };
 
-        dgvKullanicilar = new DataGridView
+        gridKullanicilar = new GridControl { Dock = DockStyle.Fill };
+        viewKullanicilar = new GridView(gridKullanicilar);
+        gridKullanicilar.MainView = viewKullanicilar;
+        viewKullanicilar.OptionsBehavior.Editable = false;
+        viewKullanicilar.OptionsFind.AlwaysVisible = true;
+        viewKullanicilar.OptionsView.ShowAutoFilterRow = true;
+        viewKullanicilar.OptionsView.ShowGroupPanel = true;
+        viewKullanicilar.OptionsView.ColumnAutoWidth = true;
+        viewKullanicilar.FocusedRowChanged += ViewKullanicilar_FocusedRowChanged;
+
+        split.Panel1.Controls.Add(gridKullanicilar);
+
+        var pnlSag = new XtraScrollableControl
         {
             Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            MultiSelect = false,
-            BackgroundColor = Color.White
-        };
-        dgvKullanicilar.SelectionChanged += DgvKullanicilar_SelectionChanged;
-
-        split.Panel1.Controls.Add(dgvKullanicilar);
-
-        var pnlSag = new Panel
-        {
-            Dock = DockStyle.Fill,
-            AutoScroll = true,
-            Padding = new Padding(14),
-            BackColor = Color.White
+            Padding = new Padding(14)
         };
 
-        var lblBaslik = new Label
-        {
-            Text = "Kullanıcı Hesabı Yönetimi",
-            Location = new Point(12, 12),
-            Size = new Size(340, 28),
-            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(26, 82, 118)
-        };
+        var lblBaslik = new LabelControl { Text = "Kullanıcı Hesabı Yönetimi", Location = new Point(12, 12) };
+        lblBaslik.Appearance.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+        lblBaslik.Appearance.ForeColor = Color.FromArgb(26, 82, 118);
         pnlSag.Controls.Add(lblBaslik);
 
         int y = 52;
 
-        pnlSag.Controls.Add(new Label { Text = "Kullanıcı Adı:", Location = new Point(12, y + 3), Size = new Size(120, 24) });
-        txtKullaniciAdi = new TextBox { Location = new Point(138, y), Size = new Size(235, 26) };
+        pnlSag.Controls.Add(new LabelControl { Text = "Kullanıcı Adı:", Location = new Point(12, y + 4) });
+        txtKullaniciAdi = new TextEdit { Location = new Point(138, y), Size = new Size(240, 26) };
         pnlSag.Controls.Add(txtKullaniciAdi);
         y += 36;
 
-        pnlSag.Controls.Add(new Label { Text = "Şifre:", Location = new Point(12, y + 3), Size = new Size(120, 24) });
-        txtSifre = new TextBox { Location = new Point(138, y), Size = new Size(235, 26), UseSystemPasswordChar = true };
+        pnlSag.Controls.Add(new LabelControl { Text = "Şifre:", Location = new Point(12, y + 4) });
+        txtSifre = new TextEdit { Location = new Point(138, y), Size = new Size(240, 26) };
+        txtSifre.Properties.UseSystemPasswordChar = true;
         pnlSag.Controls.Add(txtSifre);
         y += 36;
 
-        pnlSag.Controls.Add(new Label { Text = "Şifre Tekrar:", Location = new Point(12, y + 3), Size = new Size(120, 24) });
-        txtSifreTekrar = new TextBox { Location = new Point(138, y), Size = new Size(235, 26), UseSystemPasswordChar = true };
+        pnlSag.Controls.Add(new LabelControl { Text = "Şifre Tekrar:", Location = new Point(12, y + 4) });
+        txtSifreTekrar = new TextEdit { Location = new Point(138, y), Size = new Size(240, 26) };
+        txtSifreTekrar.Properties.UseSystemPasswordChar = true;
         pnlSag.Controls.Add(txtSifreTekrar);
         y += 28;
 
-        lblSifreNot = new Label
+        var lblSifreNot = new LabelControl
         {
             Text = "Güncellemede şifre değişmeyecekse boş bırakabilirsiniz.",
-            Location = new Point(138, y),
-            Size = new Size(260, 20),
-            Font = new Font("Segoe UI", 8F),
-            ForeColor = Color.DimGray
+            Location = new Point(138, y)
         };
+        lblSifreNot.Appearance.Font = new Font("Segoe UI", 8F);
+        lblSifreNot.Appearance.ForeColor = Color.DimGray;
         pnlSag.Controls.Add(lblSifreNot);
         y += 28;
 
-        pnlSag.Controls.Add(new Label { Text = "Rol:", Location = new Point(12, y + 3), Size = new Size(120, 24) });
-        cmbRol = new ComboBox
+        pnlSag.Controls.Add(new LabelControl { Text = "Rol:", Location = new Point(12, y + 4) });
+        cmbRol = new ComboBoxEdit { Location = new Point(138, y), Size = new Size(240, 26) };
+        cmbRol.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        foreach (var rol in Enum.GetValues(typeof(KullaniciRolu)))
         {
-            Location = new Point(138, y),
-            Size = new Size(235, 26),
-            DropDownStyle = ComboBoxStyle.DropDownList
-        };
-        cmbRol.DataSource = Enum.GetValues(typeof(KullaniciRolu));
+            cmbRol.Properties.Items.Add(rol);
+        }
+        cmbRol.SelectedIndex = 0;
         cmbRol.SelectedIndexChanged += (_, _) => DoktorSecimiDurumunuGuncelle();
         pnlSag.Controls.Add(cmbRol);
         y += 36;
 
-        pnlSag.Controls.Add(new Label { Text = "Bağlı Doktor:", Location = new Point(12, y + 3), Size = new Size(120, 24) });
-        cmbDoktor = new ComboBox
-        {
-            Location = new Point(138, y),
-            Size = new Size(235, 26),
-            DropDownStyle = ComboBoxStyle.DropDownList
-        };
-        pnlSag.Controls.Add(cmbDoktor);
+        pnlSag.Controls.Add(new LabelControl { Text = "Bağlı Doktor:", Location = new Point(12, y + 4) });
+        lueDoktor = new LookUpEdit { Location = new Point(138, y), Size = new Size(240, 26) };
+        pnlSag.Controls.Add(lueDoktor);
         y += 46;
 
-        var btnEkle = ButonOlustur("Ekle", new Point(12, y), Color.FromArgb(39, 174, 96));
+        var btnEkle = new SimpleButton { Text = "Ekle", Location = new Point(12, y), Size = new Size(88, 34) };
         btnEkle.Click += BtnEkle_Click;
 
-        var btnGuncelle = ButonOlustur("Güncelle", new Point(106, y), Color.FromArgb(41, 128, 185));
+        var btnGuncelle = new SimpleButton { Text = "Güncelle", Location = new Point(108, y), Size = new Size(88, 34) };
         btnGuncelle.Click += BtnGuncelle_Click;
 
-        var btnSil = ButonOlustur("Sil", new Point(200, y), Color.FromArgb(192, 57, 43));
+        var btnSil = new SimpleButton { Text = "Sil", Location = new Point(204, y), Size = new Size(88, 34) };
         btnSil.Click += BtnSil_Click;
 
-        var btnTemizle = ButonOlustur("Temizle", new Point(294, y), Color.FromArgb(127, 140, 141));
+        var btnTemizle = new SimpleButton { Text = "Temizle", Location = new Point(300, y), Size = new Size(88, 34) };
         btnTemizle.Click += (_, _) => FormuTemizle();
 
         pnlSag.Controls.AddRange(new Control[] { btnEkle, btnGuncelle, btnSil, btnTemizle });
@@ -139,34 +128,27 @@ public class FrmKullanicilar : Form
         Controls.Add(split);
     }
 
-    private Button ButonOlustur(string metin, Point konum, Color renk)
-    {
-        return new Button
-        {
-            Text = metin,
-            Location = konum,
-            Size = new Size(86, 34),
-            BackColor = renk,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
-    }
-
     private void VerileriYukle()
     {
         try
         {
             _doktorlar = _doktorService.TumDoktorlariGetir();
-            cmbDoktor.DataSource = _doktorlar.Select(d => new { d.Id, Ad = $"{d.Unvan} {d.TamAd} ({d.Brans})" }).ToList();
-            cmbDoktor.DisplayMember = "Ad";
-            cmbDoktor.ValueMember = "Id";
+            lueDoktor.Properties.DataSource = _doktorlar.Select(d => new { d.Id, Ad = $"{d.Unvan} {d.TamAd} ({d.Brans})" }).ToList();
+            lueDoktor.Properties.DisplayMember = "Ad";
+            lueDoktor.Properties.ValueMember = "Id";
+            lueDoktor.Properties.Columns.Clear();
+            lueDoktor.Properties.Columns.Add(new LookUpColumnInfo("Ad", "Doktor"));
+            if (_doktorlar.Any())
+            {
+                lueDoktor.EditValue = _doktorlar[0].Id;
+            }
 
             KullanicilariYukle();
             DoktorSecimiDurumunuGuncelle();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -175,34 +157,36 @@ public class FrmKullanicilar : Form
         try
         {
             _kullanicilar = _kullaniciService.TumKullanicilariGetir();
-            dgvKullanicilar.DataSource = _kullanicilar.Select(k => new
+            gridKullanicilar.DataSource = _kullanicilar.Select(k => new
             {
                 k.Id,
                 k.KullaniciAdi,
                 Rol = k.Rol.ToString(),
                 BagliDoktor = k.Doktor != null ? $"{k.Doktor.Unvan} {k.Doktor.TamAd}" : "-"
             }).ToList();
+            GridUiHelper.GorunumuDuzenle(viewKullanicilar);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Kullanıcılar yüklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Kullanıcılar yüklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void DoktorSecimiDurumunuGuncelle()
     {
         bool doktorMu = cmbRol.SelectedItem is KullaniciRolu rol && rol == KullaniciRolu.Doktor;
-        cmbDoktor.Enabled = doktorMu;
+        lueDoktor.Enabled = doktorMu;
     }
 
-    private void DgvKullanicilar_SelectionChanged(object? sender, EventArgs e)
+    private void ViewKullanicilar_FocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
     {
-        if (dgvKullanicilar.CurrentRow == null || dgvKullanicilar.CurrentRow.Cells["Id"].Value == null)
+        var idObj = viewKullanicilar.GetFocusedRowCellValue("Id");
+        if (idObj == null)
         {
             return;
         }
 
-        int id = Convert.ToInt32(dgvKullanicilar.CurrentRow.Cells["Id"].Value);
+        int id = Convert.ToInt32(idObj);
         var kullanici = _kullanicilar.FirstOrDefault(k => k.Id == id);
         if (kullanici == null)
         {
@@ -211,12 +195,12 @@ public class FrmKullanicilar : Form
 
         _seciliKullaniciId = kullanici.Id;
         txtKullaniciAdi.Text = kullanici.KullaniciAdi;
-        txtSifre.Clear();
-        txtSifreTekrar.Clear();
+        txtSifre.Text = string.Empty;
+        txtSifreTekrar.Text = string.Empty;
         cmbRol.SelectedItem = kullanici.Rol;
         if (kullanici.DoktorId.HasValue)
         {
-            cmbDoktor.SelectedValue = kullanici.DoktorId.Value;
+            lueDoktor.EditValue = kullanici.DoktorId.Value;
         }
         DoktorSecimiDurumunuGuncelle();
     }
@@ -227,13 +211,13 @@ public class FrmKullanicilar : Form
         {
             if (cmbRol.SelectedItem is not KullaniciRolu rol)
             {
-                MessageBox.Show("Lütfen bir rol seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen bir rol seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue == null)
+            if (rol == KullaniciRolu.Doktor && lueDoktor.EditValue == null)
             {
-                MessageBox.Show("Doktor rolü için seçilebilir doktor kaydı bulunmamaktadır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Doktor rolü için seçilebilir doktor kaydı bulunmamaktadır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -242,13 +226,13 @@ public class FrmKullanicilar : Form
                 KullaniciAdi = txtKullaniciAdi.Text.Trim(),
                 Sifre = txtSifre.Text,
                 Rol = rol,
-                DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
-                    ? Convert.ToInt32(cmbDoktor.SelectedValue)
+                DoktorId = rol == KullaniciRolu.Doktor && lueDoktor.EditValue != null
+                    ? Convert.ToInt32(lueDoktor.EditValue)
                     : null
             };
 
             var sonuc = _kullaniciService.Ekle(kullanici, txtSifreTekrar.Text);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
@@ -259,7 +243,7 @@ public class FrmKullanicilar : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Kullanıcı eklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Kullanıcı eklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -269,13 +253,13 @@ public class FrmKullanicilar : Form
         {
             if (!_seciliKullaniciId.HasValue)
             {
-                MessageBox.Show("Lütfen güncellemek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen güncellemek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             if (cmbRol.SelectedItem is not KullaniciRolu rol)
             {
-                MessageBox.Show("Lütfen bir rol seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen bir rol seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -285,25 +269,25 @@ public class FrmKullanicilar : Form
                 KullaniciAdi = txtKullaniciAdi.Text.Trim(),
                 Sifre = txtSifre.Text,
                 Rol = rol,
-                DoktorId = rol == KullaniciRolu.Doktor && cmbDoktor.SelectedValue != null
-                    ? Convert.ToInt32(cmbDoktor.SelectedValue)
+                DoktorId = rol == KullaniciRolu.Doktor && lueDoktor.EditValue != null
+                    ? Convert.ToInt32(lueDoktor.EditValue)
                     : null
             };
 
             var sonuc = _kullaniciService.Guncelle(kullanici, txtSifreTekrar.Text);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
             {
                 KullanicilariYukle();
-                txtSifre.Clear();
-                txtSifreTekrar.Clear();
+                txtSifre.Text = string.Empty;
+                txtSifreTekrar.Text = string.Empty;
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Kullanıcı güncellenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Kullanıcı güncellenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -313,17 +297,17 @@ public class FrmKullanicilar : Form
         {
             if (!_seciliKullaniciId.HasValue)
             {
-                MessageBox.Show("Lütfen silmek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen silmek için listeden bir kullanıcı seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (MessageBox.Show("Seçili kullanıcı hesabını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (XtraMessageBox.Show("Seçili kullanıcı hesabını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
                 return;
             }
 
             var sonuc = _kullaniciService.Sil(_seciliKullaniciId.Value);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
@@ -334,18 +318,17 @@ public class FrmKullanicilar : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Kullanıcı silinirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Kullanıcı silinirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void FormuTemizle()
     {
         _seciliKullaniciId = null;
-        txtKullaniciAdi.Clear();
-        txtSifre.Clear();
-        txtSifreTekrar.Clear();
+        txtKullaniciAdi.Text = string.Empty;
+        txtSifre.Text = string.Empty;
+        txtSifreTekrar.Text = string.Empty;
         cmbRol.SelectedItem = KullaniciRolu.Sekreter;
         DoktorSecimiDurumunuGuncelle();
     }
 }
-

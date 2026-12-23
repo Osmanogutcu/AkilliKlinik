@@ -1,4 +1,6 @@
 using AkilliKlinik.Forms;
+using DevExpress.LookAndFeel;
+using DevExpress.XtraEditors;
 
 namespace AkilliKlinik;
 
@@ -8,6 +10,9 @@ internal static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
+        KlinikLocalization.Uygula();
+        WindowsFormsSettings.LoadApplicationSettings();
+        UserLookAndFeel.Default.SetSkinStyle("WXI");
 
         while (true)
         {
@@ -17,7 +22,7 @@ internal static class Program
                 break;
             }
 
-            using var anaEkran = new FrmAnaEkran();
+            using var anaEkran = new DXWinRibbonForm1();
             Application.Run(anaEkran);
 
             if (!anaEkran.OturumKapatildi)

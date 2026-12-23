@@ -1,5 +1,6 @@
 using AkilliKlinik.Entities;
 using AkilliKlinik.Services;
+using DevExpress.XtraEditors;
 
 namespace AkilliKlinik.Forms;
 
@@ -216,7 +217,7 @@ public class FrmAnaEkran : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Ekran açılırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Ekran açılırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

@@ -101,6 +101,7 @@ public class HastaService
 
             var repository = new Repository<Hasta>(context);
             repository.Add(hasta);
+            _auditLogService.LogKaydet("Hasta Ekleme", $"{hasta.TamAd} (TC: {hasta.TCKimlik}) hasta kaydı oluşturuldu.");
             return (true, "Hasta kaydı başarıyla oluşturuldu.");
         }
         catch (Exception ex)
@@ -113,17 +114,23 @@ public class HastaService
     {
         try
         {
-            if (!TcKimlikGecerliMi(hasta.TCKimlik))
-            {
-                return (false, "Geçersiz TC Kimlik numarası. Lütfen 11 haneli geçerli bir TC Kimlik numarası giriniz.");
-            }
-
             if (string.IsNullOrWhiteSpace(hasta.Ad) || string.IsNullOrWhiteSpace(hasta.Soyad))
             {
                 return (false, "Hasta adı ve soyadı zorunludur.");
             }
 
             using var context = new AppDbContext();
+            var mevcutKayit = context.Hastalar.AsNoTracking().FirstOrDefault(h => h.Id == hasta.Id);
+            if (mevcutKayit == null)
+            {
+                return (false, "Güncellenecek hasta kaydı bulunamadı.");
+            }
+
+            if (mevcutKayit.TCKimlik != hasta.TCKimlik && !TcKimlikGecerliMi(hasta.TCKimlik))
+            {
+                return (false, "Geçersiz TC Kimlik numarası. Lütfen 11 haneli geçerli bir TC Kimlik numarası giriniz.");
+            }
+
             bool baskaKayittaVar = context.Kisiler.Any(k => k.TCKimlik == hasta.TCKimlik && k.Id != hasta.Id);
             if (baskaKayittaVar)
             {
@@ -132,6 +139,7 @@ public class HastaService
 
             var repository = new Repository<Hasta>(context);
             repository.Update(hasta);
+            _auditLogService.LogKaydet("Hasta Güncelleme", $"{hasta.TamAd} (TC: {hasta.TCKimlik}, Id: {hasta.Id}) hasta bilgileri güncellendi.");
             return (true, "Hasta bilgileri başarıyla güncellendi.");
         }
         catch (Exception ex)

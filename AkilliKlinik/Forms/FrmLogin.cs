@@ -1,16 +1,17 @@
 using AkilliKlinik.Services;
+using DevExpress.XtraEditors;
 
 namespace AkilliKlinik.Forms;
 
-public class FrmLogin : Form
+public class FrmLogin : XtraForm
 {
     private readonly AuthService _authService = new();
-    private TextBox txtKullaniciAdi = null!;
-    private TextBox txtSifre = null!;
-    private Button btnGiris = null!;
-    private Button btnKayitOl = null!;
-    private Button btnIptal = null!;
-    private Label lblDurum = null!;
+    private TextEdit txtKullaniciAdi = null!;
+    private TextEdit txtSifre = null!;
+    private SimpleButton btnGiris = null!;
+    private SimpleButton btnKayitOl = null!;
+    private SimpleButton btnIptal = null!;
+    private LabelControl lblDurum = null!;
 
     public FrmLogin()
     {
@@ -24,87 +25,77 @@ public class FrmLogin : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(420, 310);
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 10F);
+        ClientSize = new Size(440, 310);
 
-        var lblBaslik = new Label
+        var lblBaslik = new LabelControl
         {
             Text = "Akıllı Klinik & Randevu Asistanı",
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(26, 82, 118),
-            AutoSize = false,
-            TextAlign = ContentAlignment.MiddleCenter,
+            AutoSizeMode = LabelAutoSizeMode.None,
             Location = new Point(20, 20),
-            Size = new Size(380, 35)
+            Size = new Size(400, 34)
         };
+        lblBaslik.Appearance.Font = new Font("Segoe UI", 13.5F, FontStyle.Bold);
+        lblBaslik.Appearance.ForeColor = Color.FromArgb(26, 82, 118);
+        lblBaslik.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
 
-        var lblKullanici = new Label
+        var lblKullanici = new LabelControl
         {
             Text = "Kullanıcı Adı:",
-            Location = new Point(40, 75),
-            Size = new Size(110, 25)
+            Location = new Point(40, 78),
+            Size = new Size(105, 22)
         };
 
-        txtKullaniciAdi = new TextBox
+        txtKullaniciAdi = new TextEdit
         {
-            Location = new Point(155, 72),
-            Size = new Size(220, 28)
+            Location = new Point(155, 74),
+            Size = new Size(240, 28)
         };
 
-        var lblSifre = new Label
+        var lblSifre = new LabelControl
         {
             Text = "Şifre:",
-            Location = new Point(40, 120),
-            Size = new Size(110, 25)
+            Location = new Point(40, 122),
+            Size = new Size(105, 22)
         };
 
-        txtSifre = new TextBox
+        txtSifre = new TextEdit
         {
-            Location = new Point(155, 117),
-            Size = new Size(220, 28),
-            UseSystemPasswordChar = true
+            Location = new Point(155, 118),
+            Size = new Size(240, 28)
         };
+        txtSifre.Properties.UseSystemPasswordChar = true;
 
-        lblDurum = new Label
+        lblDurum = new LabelControl
         {
             Text = string.Empty,
-            ForeColor = Color.Firebrick,
-            Location = new Point(40, 158),
-            Size = new Size(335, 36),
-            TextAlign = ContentAlignment.MiddleCenter
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Location = new Point(40, 160),
+            Size = new Size(355, 34)
         };
+        lblDurum.Appearance.ForeColor = Color.Firebrick;
+        lblDurum.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
 
-        btnGiris = new Button
+        btnGiris = new SimpleButton
         {
             Text = "Giriş Yap",
-            Location = new Point(40, 210),
-            Size = new Size(105, 36),
-            BackColor = Color.FromArgb(26, 82, 118),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Location = new Point(40, 214),
+            Size = new Size(112, 36)
         };
         btnGiris.Click += BtnGiris_Click;
 
-        btnKayitOl = new Button
+        btnKayitOl = new SimpleButton
         {
             Text = "Kayıt Ol",
-            Location = new Point(155, 210),
-            Size = new Size(105, 36),
-            BackColor = Color.FromArgb(39, 174, 96),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Location = new Point(162, 214),
+            Size = new Size(112, 36)
         };
         btnKayitOl.Click += BtnKayitOl_Click;
 
-        btnIptal = new Button
+        btnIptal = new SimpleButton
         {
             Text = "Çıkış",
-            Location = new Point(270, 210),
-            Size = new Size(105, 36),
-            BackColor = Color.FromArgb(149, 165, 166),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Location = new Point(284, 214),
+            Size = new Size(111, 36)
         };
         btnIptal.Click += (_, _) =>
         {
@@ -147,18 +138,25 @@ public class FrmLogin : Form
         }
         catch (Exception ex)
         {
-            lblDurum.Text = $"Giriş sırasında beklenmeyen hata oluştu: {ex.Message}";
+            XtraMessageBox.Show($"Giriş sırasında beklenmeyen hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void BtnKayitOl_Click(object? sender, EventArgs e)
     {
-        using var kayitForm = new FrmKayitOl();
-        if (kayitForm.ShowDialog(this) == DialogResult.OK)
+        try
         {
-            txtKullaniciAdi.Text = kayitForm.OlusturulanKullaniciAdi;
-            txtSifre.Clear();
-            txtSifre.Focus();
+            using var kayitForm = new FrmKayitOl();
+            if (kayitForm.ShowDialog(this) == DialogResult.OK)
+            {
+                txtKullaniciAdi.Text = kayitForm.OlusturulanKullaniciAdi;
+                txtSifre.Text = string.Empty;
+                txtSifre.Focus();
+            }
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show($"Kayıt ekranı açılırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

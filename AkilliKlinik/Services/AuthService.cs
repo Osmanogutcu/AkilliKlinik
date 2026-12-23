@@ -26,6 +26,7 @@ public class AuthService
 
             if (kullanici == null || !PasswordHelper.VerifyPassword(sifre, kullanici.Sifre))
             {
+                _auditLogService.LogKaydet("Başarısız Giriş", $"'{kullaniciAdi.Trim()}' kullanıcı adı ile başarısız giriş denemesi yapıldı.");
                 return (false, "Kullanıcı adı veya şifre hatalı.", null);
             }
 
@@ -47,6 +48,11 @@ public class AuthService
 
     public static void CikisYap()
     {
+        if (AktifKullanici != null)
+        {
+            new AuditLogService().LogKaydet("Çıkış", $"'{AktifKullanici.KullaniciAdi}' kullanıcısı oturumu kapattı.");
+        }
+
         AktifKullanici = null;
     }
 }

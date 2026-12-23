@@ -5,13 +5,13 @@
 ## 1. Kapak Bilgileri ve Proje Özeti
 
 - **Proje Adı:** Akıllı Klinik & Randevu / Reçete Asistanı
-- **Platform:** .NET 10.0 Windows Forms (C#) Masaüstü Uygulaması
+- **Platform:** .NET 10.0 Windows Forms (C#) & DevExpress WinForms / XtraReport (26.1) Masaüstü Uygulaması
 - **GitHub Deposu:** `https://github.com/Osmanogutcu/AkilliKlinik`
 - **Hazırlayan:** *(Öğrenci Adı Soyadı / Numarası — Sunum öncesinde doldurulacaktır)*
 - **Ders / Dönem:** *(Ders Adı / 2026-2027 Güz Dönemi)*
 
 ### Proje Özeti
-**Akıllı Klinik & Randevu / Reçete Asistanı**, poliklinik ve özel kliniklerin hasta kayıt, çakışma kontrollü randevu planlama, alerji uyarılı muayene ve reçete oluşturma süreçlerini tek bir masaüstü uygulamasında dijitalleştirmek amacıyla geliştirilmiştir. Uygulama, klasik CRUD işlemlerinin ötesinde rol tabanlı erişim kontrolü (`Admin`, `Sekreter`, `Doktor`), `SHA-256 + Random Salt` parola güvenliği, işlem denetim izi (`Audit Log`), rapor veri sağlayıcı katmanı (`IRaporVeriService`) ve yerel/bulut Yapay Zeka karar destek modülü (`Ollama` / `Google Gemini`) içerir.
+**Akıllı Klinik & Randevu / Reçete Asistanı**, poliklinik ve özel kliniklerin hasta/hekim/ilaç kayıt, çakışma kontrollü randevu planlama, alerji uyarılı muayene ve QR kodlu e-reçete oluşturma süreçlerini tek bir masaüstü uygulamasında dijitalleştirmek amacıyla geliştirilmiştir. Uygulama; **DevExpress RibbonForm (`WXI` teması)**, etkileşimli grafikler (`ChartControl`), Türkçe yerelleştirilmiş gelişmiş veri tabloları (`GridControl`), QR kodlu raporlama (`XtraReport` + `XRBarCode`), rol tabanlı erişim kontrolü (`Admin`, `Sekreter`, `Doktor`), `SHA-256 + Random Salt` parola güvenliği, kapsamlı işlem denetim izi (`Audit Log`) ve yerel/bulut Yapay Zeka karar destek modülü (`Ollama` / `Google Gemini`) içerir.
 
 ---
 
@@ -20,7 +20,7 @@
 | Kategori | Teknoloji / Paket | Kullanım Amacı |
 | :--- | :--- | :--- |
 | **Çalışma Zamanı ve Dil** | .NET 10.0 (`net10.0-windows`), C# | Masaüstü uygulama geliştirme ve modern C# özellikleri |
-| **Arayüz Altyapısı** | Windows Forms + **DevExpress WinForms / XtraReport** *(21 Aralık geçişi planlı)* | Form tabanlı kullanıcı arayüzü ve raporlama |
+| **Arayüz ve Raporlama** | **DevExpress WinForms (`26.1.*`) & `DevExpress.Reporting.Core` (`26.1.*`)** | `RibbonForm`, `XtraForm`, `GridControl`, `ChartControl`, `XtraTabControl`, QR kodlu `XtraReport` ve PDF/XLSX dışa aktarım |
 | **ORM & Veri Erişimi** | `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.16`), `Microsoft.EntityFrameworkCore.Tools` (`10.0.16`) | Code-First veritabanı tasarımı, LINQ sorguları, Migration yönetimi |
 | **Veritabanı** | Microsoft SQL Server (`.\SQLEXPRESS`, `AkilliKlinikDb`) | İlişkisel veri saklama, indeksleme ve transaction yönetimi |
 | **Yapılandırma** | `Microsoft.Extensions.Configuration.Json` (`10.0.16`) | `appsettings.json` üzerinden bağlantı dizesi ve AI ayarlarının okunması |
@@ -93,45 +93,45 @@ Projede Nesne Yönelimli Programlama (OOP) ilkeleri doğrudan alan modelleri ve 
 - **Entities:** Domain modelleri ve enum'lar (`RandevuDurumu`, `KullaniciRolu`).
 - **Interfaces:** Gevşek bağlılık (loose coupling) sağlayan servis ve repository arayüzleri.
 - **Data:** `AppDbContext`, Fluent API kısıtlamaları, Seed Data ve `Repository<T>`.
-- **Services:** Tüm iş kuralları (`AuthService`, `PasswordHelper`, `KullaniciService`, `HastaService`, `DoktorService`, `RandevuService`, `MuayeneReceteService`, `AuditLogService`, `RaporVeriService`, `KlinikAiService`).
-- **Forms:** Doğrudan `AppDbContext` erişimi olmayan, yalnızca servis katmanıyla konuşan WinForms ekranları.
-- **Reports:** DevExpress `XtraReport` veri kaynakları için hazırlanan DTO sınıfları (`ReceteRaporDto`, `BransRandevuIstatistikDto`, `EnSikIlacDto`).
+- **Services:** Tüm iş kuralları (`AuthService`, `PasswordHelper`, `KullaniciService`, `HastaService`, `DoktorService`, `IlacService`, `RandevuService`, `MuayeneReceteService`, `AuditLogService`, `RaporVeriService`, `KlinikAiService`).
+- **Forms & UI Yardımcıları:** Doğrudan `AppDbContext` erişimi olmayan DevExpress `RibbonForm` / `XtraForm` ekranları, Türkçe yerelleştirme (`KlinikLocalization`), dinamik Ribbon ikon üretici (`RibbonUiHelper`) ve tablo biçimlendirme/dışa aktarım yardımcısı (`GridUiHelper`).
+- **Reports:** DevExpress `XtraReport` tabanlı QR kodlu e-reçete şablonu (`ReceteReport`) ve veri DTO sınıfları (`ReceteRaporDto`, `BransRandevuIstatistikDto`, `EnSikIlacDto`).
 
 ### Yapay Zeka (AI) Entegrasyonu — `KlinikAiService`
-`IKlinikAiService` üzerinden 5 temel karar destek yeteneği sunulur:
-1. `PoliklinikVeOnTaniOnerAsync`: Hasta şikayeti, yaş ve kronik hastalıklara göre poliklinik/ön tanı önerisi.
-2. `IlacAlerjiVeEtkilesimAnaliziAsync`: Seçilen ilaçlar ile hastanın alerji/kronik hastalık profilinin etkileşim analizi.
-3. `HastaGecmisiOzetleAsync`: Hastanın geçmiş muayene kayıtlarından hekim için hızlı klinik özet.
-4. `HastaBilgilendirmeNotuUretAsync`: Teşhis ve yazılan ilaçları hastanın anlayacağı sade Türkçe talimat notuna dönüştürme.
-5. `DogalDilFiltreIsteAsync`: Doğal Türkçe randevu arama cümlesini yapılandırılmış JSON filtresine dönüştürme.
+`IKlinikAiService` üzerinden 5 temel karar destek yeteneği ekranlara entegre edilmiştir:
+1. `PoliklinikVeOnTaniOnerAsync` (`FrmRandevular`): Hasta şikayeti, yaş ve kronik hastalıklara göre poliklinik/ön tanı önerisi.
+2. `IlacAlerjiVeEtkilesimAnaliziAsync` (`FrmMuayeneRecete`): Seçilen ilaçlar ile hastanın alerji/kronik hastalık profilinin etkileşim analizi.
+3. `HastaGecmisiOzetleAsync` (`FrmHastalar` & `FrmMuayeneRecete`): Hastanın geçmiş muayene kayıtlarından hekim için hızlı klinik özet.
+4. `HastaBilgilendirmeNotuUretAsync` (`FrmMuayeneRecete`): Teşhis ve yazılan ilaçları hastanın anlayacağı sade Türkçe talimat notuna dönüştürme.
+5. `DogalDilFiltreIsteAsync` (`FrmRandevular`): Doğal Türkçe randevu arama cümlesini (ör. *"Bugün Kardiyoloji bekleyen randevular"*) yapılandırılmış JSON filtresine dönüştürüp tabloya uygulama.
 
 Sağlayıcı seçimi `appsettings.json` içindeki `AiSettings:Provider` anahtarı ile (`Ollama` veya `Gemini`) kod değişikliği olmadan yapılabilir. Servis kapalıysa veya API anahtarı tanımlı değilse `try/catch` yapısı sayesinde uygulama çökmez ve kullanıcıya anlaşılır Türkçe bilgi mesajı verir.
 
 ---
 
-## 6. Ekran Akışları *(21 Aralık DevExpress Geçişi İçin Yer Tutuculu)*
+## 6. Ekran Akışları (DevExpress WinForms & XtraReport)
 
 1. **Giriş ve Kayıt Ekranı (`FrmLogin` & `FrmKayitOl`):**
-   - Kullanıcı adı/şifre doğrulaması (`AuthService` + `PasswordHelper`), yeni `Sekreter`/`Doktor` hesabı oluşturma.
-   - *[Ekran Görüntüsü Yer Tutucusu — 21 Aralık DevExpress XtraForm / TextEdit / SimpleButton geçişi sonrası eklenecektir]*
-2. **Ana Kabuk Ekran (`FrmAnaEkran`):**
-   - Rol tabanlı menü görünürlüğü (`Admin`, `Sekreter`, `Doktor`) ve oturum kapatma.
-   - *[Ekran Görüntüsü Yer Tutucusu — DevExpress AccordionControl / RibbonForm geçişi sonrası eklenecektir]*
-3. **Klinik Özet Paneli (`FrmDashboard`):**
-   - Toplam hasta, toplam doktor, bugünkü ve bekleyen randevu özet kartları ile günlük randevu listesi.
-   - *[Ekran Görüntüsü Yer Tutucusu — DevExpress TileControl / ChartControl geçişi sonrası eklenecektir]*
-4. **Hasta Yönetimi (`FrmHastalar`):**
-   - TC Kimlik Mod 10 doğrulamalı CRUD, arama ve AI hasta geçmişi özeti.
-   - *[Ekran Görüntüsü Yer Tutucusu — DevExpress GridControl geçişi sonrası eklenecektir]*
+   - DevExpress `XtraForm`, `TextEdit`, `LookUpEdit` ve `SimpleButton` bileşenleriyle kullanıcı girişi (`AuthService` + `PasswordHelper`) ve yeni `Sekreter`/`Doktor` hesabı oluşturma.
+   - *[Ekran Görüntüsü Yer Tutucusu]*
+2. **Ana Ribbon Kabuk Ekranı (`DXWinRibbonForm1`):**
+   - DevExpress `RibbonControl` ve `RibbonStatusBar` üzerinde rol tabanlı modül görünürlüğü (`Admin`, `Sekreter`, `Doktor`), `RibbonUiHelper` ile otomatik ikon/grup düzeni ve oturum kapatma.
+   - *[Ekran Görüntüsü Yer Tutucusu]*
+3. **Klinik Özet Paneli & Grafikler (`FrmDashboard`):**
+   - 4 adet renkli KPI özet kartı, `ChartControl` ile **Branş Bazlı Randevu Sayıları** ve **En Sık Yazılan İlaçlar** sütun grafikleri, alt kısımda `GridControl` günlük randevu listesi.
+   - *[Ekran Görüntüsü Yer Tutucusu]*
+4. **Hasta, Doktor ve İlaç Yönetimi (`FrmHastalar`, `FrmDoktorlar`, `FrmIlaclar`):**
+   - TC Kimlik Mod 10 doğrulamalı hasta ve hekim yönetimi, barkod/etken madde bazlı ilaç kataloğu yönetimi, AI hasta geçmişi özeti ve tek tıkla Excel/PDF tablo dışa aktarımı.
+   - *[Ekran Görüntüsü Yer Tutucusu]*
 5. **Randevu İşlemleri (`FrmRandevular`):**
-   - Doktor/tarih filtreleme, 30 dakikalık çakışma engeli + en yakın boş saat önerisi, durum güncelleme/iptal ve AI poliklinik önerisi.
-   - *[Ekran Görüntüsü Yer Tutucusu — DevExpress Scheduler / GridControl geçişi sonrası eklenecektir]*
-6. **Muayene & Reçete (`FrmMuayeneRecete`):**
-   - Kırmızı alerji uyarı bandı, ilaç eklerken anlık alerji-etken madde kontrolü, otomatik `ReceteKodu` üretimiyle transaction içinde kayıt, AI ilaç-alerji analizi ve AI geçmiş özeti.
-   - *[Ekran Görüntüsü Yer Tutucusu — DevExpress GridControl & XtraReport Reçete Önizleme sonrası eklenecektir]*
-7. **Kullanıcı Yönetimi (`FrmKullanicilar` — Yalnızca Admin):**
-   - Kullanıcı listeleme, ekleme, şifre güncelleme ve kendi hesabını silmeye karşı korumalı silme.
-   - *[Ekran Görüntüsü Yer Tutucusu — DevExpress GridControl geçişi sonrası eklenecektir]*
+   - Doktor/durum/tarih filtreleme, **AI Doğal Dil Filtreleme**, doktor ve hasta bazlı 30 dakikalık çakışma engeli + en yakın boş saatin otomatik seçilmesi, durum renklendirmeli `GridControl` ve AI poliklinik önerisi.
+   - *[Ekran Görüntüsü Yer Tutucusu]*
+6. **Muayene & Reçete + E-Reçete Arşivi (`FrmMuayeneRecete` & `ReceteReport`):**
+   - Kırmızı alerji uyarı bandı, ilaç eklerken ve kayıt öncesinde çift aşamalı alerji-etken madde kontrolü, transaction içinde otomatik `ReceteKodu` üretimi, `XtraTabControl` üzerinde geçmiş e-reçeteler arşivi ve **DevExpress XtraReport (`XRBarCode` QR Kodlu)** e-reçete önizleme / PDF kaydetme.
+   - *[Ekran Görüntüsü Yer Tutucusu]*
+7. **Kullanıcı Yönetimi ve İşlem Logları (`FrmKullanicilar` & `FrmIslemLoglari` — Admin):**
+   - Rol bazlı kullanıcı yönetimi, kendi hesabını silmeye karşı koruma ve tüm kritik işlemlerin `GridControl` üzerinden filtrelenebilir/Excel'e aktarılabilir denetim izi.
+   - *[Ekran Görüntüsü Yer Tutucusu]*
 
 ---
 
@@ -146,16 +146,19 @@ Sağlayıcı seçimi `appsettings.json` içindeki `AiSettings:Provider` anahtar�
 3. **Seed Kullanıcıların Geriye Dönük Şifre Uyumluluğu:**
    - *Sorun:* `PasswordHelper` (SHA-256 + random salt) eklendiğinde mevcut düz metin seed şifrelerin (`1234`) girişinin bozulmaması gerekiyordu.
    - *Çözüm:* `PasswordHelper.IsHashed` ve `VerifyPassword` ile hem hashli hem düz metin kayıtlar sabit zamanlı doğrulandı; seed kullanıcı ilk giriş yaptığında şifresi veritabanında otomatik olarak salted `SHA-256` hash'e yükseltildi.
-4. **Yerel AI Servisinin Kapalı Olma Durumu:**
-   - *Sorun:* Demo veya test sırasında yerel Ollama servisinin kapalı olması veya Gemini API anahtarının girilmemiş olması uygulamada ağ istisnalarına yol açabilirdi.
-   - *Çözüm:* `KlinikAiService` içinde `HttpRequestException` ve `TaskCanceledException` yakalanarak uygulamanın çökmesi engellendi ve kullanıcıya yönlendirici Türkçe durum mesajı döndürüldü.
+4. **Muayene Ekranında Hasta Değişimi ve Alerji Güvenliği:**
+   - *Sorun:* Hekim bir hasta için reçete taslağı hazırlarken kaydetmeden başka bir randevuya tıkladığında önceki ilaç listesinin taşınması alerji kontrolü riski oluşturabilirdi.
+   - *Çözüm:* Randevu seçimi değiştiğinde aktif reçete taslağı otomatik sıfırlandı ve kayıt anında tüm reçete satırları için son bir toplu alerji güvenlik kapısı eklendi.
+5. **Yerel AI Servisinin Kapalı Olma Durumu ve Doğal Dil JSON Ayrıştırma:**
+   - *Sorun:* Yerel Ollama servisinin kapalı olması veya modelin JSON çıktısını Markdown kod bloklarıyla sarmalaması ayrıştırma hatalarına yol açabilirdi.
+   - *Çözüm:* `KlinikAiService` içinde ağ/zaman aşımı istisnaları yakalanarak Türkçe yönlendirme mesajları döndürüldü; `FrmRandevular` içinde ise yanıttaki JSON bloğu güvenli biçimde ayıklanarak ayrıştırıldı.
 
 ---
 
 ## 8. Sonuç, GitHub Bilgileri ve Yapay Zeka Kullanım Beyanı
 
 ### Sonuç
-Akıllı Klinik & Randevu / Reçete Asistanı; sağlam veri modeli, kapsüllenmiş doğrulama kuralları, çakışma ve alerji güvenlik mekanizmaları, tuzlanmış şifre güvenliği, denetim izi ve esnek Yapay Zeka entegrasyonu ile klinik süreçlerini uçtan uca destekleyen bir masaüstü uygulama mimarisine kavuşmuştur. İş mantığı tamamen servis katmanında ayrıştırıldığı için 21 Aralık'taki DevExpress UI ve XtraReport geçişi ek bir mimari yeniden yazım gerektirmeden doğrudan uygulanabilecektir.
+Akıllı Klinik & Randevu / Reçete Asistanı; sağlam veri modeli, kapsüllenmiş doğrulama kuralları, çakışma ve alerji güvenlik mekanizmaları, tuzlanmış şifre güvenliği, kapsamlı denetim izi, modern DevExpress 26.1 Ribbon/Grid/Chart/XtraReport QR arayüzü ve 5 farklı Yapay Zeka karar destek yeteneği ile klinik süreçlerini uçtan uca destekleyen tam donanımlı bir masaüstü uygulamasına dönüşmüştür.
 
 ### GitHub Bilgileri
 - **Depo Adresi:** `https://github.com/Osmanogutcu/AkilliKlinik`
@@ -163,4 +166,3 @@ Akıllı Klinik & Randevu / Reçete Asistanı; sağlam veri modeli, kapsüllenmi
 
 ### Yapay Zeka Kullanım Beyanı
 Bu projenin geliştirme sürecinde mimari planlama, kod üretimi, hata ayıklama ve teknik dokümantasyon hazırlama aşamalarında yapay zeka destekli geliştirme araçlarından yararlanılmış; üretilen tüm kodlar derleme (`dotnet build`), veritabanı migration (`dotnet ef database update`) ve iş kuralları açısından doğrulanarak projeye entegre edilmiştir. Ayrıca uygulama içerisinde klinik karar destek amacıyla `IKlinikAiService` üzerinden Ollama/Gemini entegrasyonu sunulmakta olup yapay zeka çıktılarının yalnızca hekime yardımcı bilgilendirme niteliğinde olduğu kullanıcıya açıkça belirtilmektedir.
-

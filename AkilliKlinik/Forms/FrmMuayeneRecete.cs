@@ -1,37 +1,54 @@
 using AkilliKlinik.Entities;
 using AkilliKlinik.Interfaces;
+using AkilliKlinik.Reports;
 using AkilliKlinik.Services;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraReports.UI;
+using DevExpress.XtraTab;
 
 namespace AkilliKlinik.Forms;
 
-public class FrmMuayeneRecete : Form
+public class FrmMuayeneRecete : XtraForm
 {
     private readonly RandevuService _randevuService = new();
     private readonly MuayeneReceteService _muayeneReceteService = new();
+    private readonly IRaporVeriService _raporVeriService = new RaporVeriService();
     private readonly IKlinikAiService _aiService = new KlinikAiService();
 
-    private DataGridView dgvAktifRandevular = null!;
-    private Label lblHastaOzet = null!;
-    private Label lblAlerjiUyari = null!;
-    private TextBox txtTaniKodu = null!;
-    private TextBox txtTeshis = null!;
-    private TextBox txtDoktorNotu = null!;
+    private GridControl gridAktifRandevular = null!;
+    private GridView viewAktifRandevular = null!;
+    private LabelControl lblHastaOzet = null!;
+    private LabelControl lblAlerjiUyari = null!;
+    private TextEdit txtTaniKodu = null!;
+    private TextEdit txtTeshis = null!;
+    private MemoEdit txtDoktorNotu = null!;
 
-    private ComboBox cmbIlac = null!;
-    private TextBox txtDoz = null!;
-    private TextBox txtKullanim = null!;
-    private NumericUpDown numAdet = null!;
-    private NumericUpDown numSureGun = null!;
-    private DataGridView dgvReceteIlaclari = null!;
-    private TextBox txtReceteAciklama = null!;
-    private TextBox txtAiSonuc = null!;
-    private Button btnAiAnaliz = null!;
-    private Button btnAiGecmis = null!;
+    private LookUpEdit lueIlac = null!;
+    private TextEdit txtDoz = null!;
+    private TextEdit txtKullanim = null!;
+    private SpinEdit spnAdet = null!;
+    private SpinEdit spnSureGun = null!;
+    private GridControl gridReceteIlaclari = null!;
+    private GridView viewReceteIlaclari = null!;
+    private TextEdit txtReceteAciklama = null!;
+    private MemoEdit txtAiSonuc = null!;
+    private SimpleButton btnAiAnaliz = null!;
+    private SimpleButton btnAiGecmis = null!;
+    private SimpleButton btnAiBilgilendirme = null!;
+    private SimpleButton btnReceteOnizle = null!;
+    private SimpleButton btnRecetePdf = null!;
+
+    private GridControl gridGecmisReceteler = null!;
+    private GridView viewGecmisReceteler = null!;
 
     private List<Randevu> _aktifRandevular = new();
     private List<Ilac> _tumIlaclar = new();
     private readonly List<ReceteDetay> _secilenDetaylar = new();
     private Randevu? _seciliRandevu;
+    private int? _sonReceteId;
 
     public FrmMuayeneRecete()
     {
@@ -41,219 +58,252 @@ public class FrmMuayeneRecete : Form
 
     private void InitializeLayout()
     {
-        BackColor = Color.FromArgb(242, 245, 249);
-        Font = new Font("Segoe UI", 9.5F);
+        Text = "Muayene & Reçete";
 
-        var split = new SplitContainer
+        var tabControl = new XtraTabControl
+        {
+            Dock = DockStyle.Fill
+        };
+
+        var tabYeniMuayene = new XtraTabPage { Text = "Aktif Muayene & Reçete Oluştur" };
+        var tabGecmisReceteler = new XtraTabPage { Text = "Geçmiş Reçeteler & E-Reçete Arşivi (QR / PDF)" };
+
+        YeniMuayeneSekmesiOlustur(tabYeniMuayene);
+        GecmisRecetelerSekmesiOlustur(tabGecmisReceteler);
+
+        tabControl.TabPages.Add(tabYeniMuayene);
+        tabControl.TabPages.Add(tabGecmisReceteler);
+        tabControl.SelectedPageChanged += (_, e) =>
+        {
+            if (e.Page == tabGecmisReceteler)
+            {
+                GecmisReceteleriYukle();
+            }
+        };
+
+        Controls.Add(tabControl);
+    }
+
+    private void YeniMuayeneSekmesiOlustur(XtraTabPage parentTab)
+    {
+        var split = new SplitContainerControl
         {
             Dock = DockStyle.Fill,
-            Orientation = Orientation.Vertical,
-            SplitterDistance = 380
+            Horizontal = true,
+            SplitterPosition = 410
         };
 
-        var pnlSolUst = new Panel { Dock = DockStyle.Top, Height = 38, Padding = new Padding(4) };
-        var lblSolBaslik = new Label
-        {
-            Text = "Bekleyen / Muayenedeki Randevular",
-            Dock = DockStyle.Left,
-            Width = 260,
-            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft
-        };
-        var btnYenile = new Button
-        {
-            Text = "Yenile",
-            Dock = DockStyle.Right,
-            Width = 80,
-            BackColor = Color.FromArgb(41, 128, 185),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 42, Padding = new Padding(6) };
+        var lblSolBaslik = new LabelControl { Text = "Bekleyen / Muayenedeki Randevular", Location = new Point(8, 12) };
+        lblSolBaslik.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+
+        var btnYenile = new SimpleButton { Text = "Yenile", Dock = DockStyle.Right, Width = 80 };
         btnYenile.Click += (_, _) => RandevulariYukle();
         pnlSolUst.Controls.Add(btnYenile);
         pnlSolUst.Controls.Add(lblSolBaslik);
 
-        dgvAktifRandevular = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            MultiSelect = false,
-            BackgroundColor = Color.White
-        };
-        dgvAktifRandevular.SelectionChanged += DgvAktifRandevular_SelectionChanged;
+        gridAktifRandevular = new GridControl { Dock = DockStyle.Fill };
+        viewAktifRandevular = new GridView(gridAktifRandevular);
+        gridAktifRandevular.MainView = viewAktifRandevular;
+        viewAktifRandevular.OptionsBehavior.Editable = false;
+        viewAktifRandevular.OptionsFind.AlwaysVisible = true;
+        viewAktifRandevular.OptionsView.ShowAutoFilterRow = true;
+        viewAktifRandevular.OptionsView.ShowGroupPanel = true;
+        viewAktifRandevular.OptionsView.ColumnAutoWidth = true;
+        viewAktifRandevular.FocusedRowChanged += ViewAktifRandevular_FocusedRowChanged;
 
-        split.Panel1.Controls.Add(dgvAktifRandevular);
+        split.Panel1.Controls.Add(gridAktifRandevular);
         split.Panel1.Controls.Add(pnlSolUst);
 
-        var pnlSag = new Panel
+        var pnlSag = new XtraScrollableControl
         {
             Dock = DockStyle.Fill,
-            AutoScroll = true,
-            Padding = new Padding(12),
-            BackColor = Color.White
+            Padding = new Padding(12)
         };
 
-        lblHastaOzet = new Label
+        lblHastaOzet = new LabelControl
         {
             Text = "Lütfen sol listeden bir randevu seçiniz.",
-            Location = new Point(12, 10),
-            Size = new Size(640, 26),
-            Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(26, 82, 118)
+            Location = new Point(12, 10)
         };
+        lblHastaOzet.Appearance.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+        lblHastaOzet.Appearance.ForeColor = Color.FromArgb(26, 82, 118);
 
-        lblAlerjiUyari = new Label
+        lblAlerjiUyari = new LabelControl
         {
             Text = string.Empty,
-            Location = new Point(12, 38),
-            Size = new Size(640, 24),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.Firebrick
+            Location = new Point(12, 36)
         };
+        lblAlerjiUyari.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+        lblAlerjiUyari.Appearance.ForeColor = Color.Firebrick;
 
-        int y = 68;
-        pnlSag.Controls.Add(new Label { Text = "Tanı Kodu (ICD):", Location = new Point(12, y + 3), Size = new Size(115, 24) });
-        txtTaniKodu = new TextBox { Location = new Point(132, y), Size = new Size(150, 26) };
+        int y = 66;
+        pnlSag.Controls.Add(new LabelControl { Text = "Tanı Kodu (ICD):", Location = new Point(12, y + 4) });
+        txtTaniKodu = new TextEdit { Location = new Point(132, y), Size = new Size(150, 26) };
         pnlSag.Controls.Add(txtTaniKodu);
 
-        pnlSag.Controls.Add(new Label { Text = "Teşhis:", Location = new Point(295, y + 3), Size = new Size(60, 24) });
-        txtTeshis = new TextBox { Location = new Point(360, y), Size = new Size(290, 26) };
+        pnlSag.Controls.Add(new LabelControl { Text = "Teşhis:", Location = new Point(295, y + 4) });
+        txtTeshis = new TextEdit { Location = new Point(352, y), Size = new Size(310, 26) };
         pnlSag.Controls.Add(txtTeshis);
         y += 34;
 
-        pnlSag.Controls.Add(new Label { Text = "Doktor Notu:", Location = new Point(12, y + 3), Size = new Size(115, 24) });
-        txtDoktorNotu = new TextBox { Location = new Point(132, y), Size = new Size(518, 48), Multiline = true, ScrollBars = ScrollBars.Vertical };
+        pnlSag.Controls.Add(new LabelControl { Text = "Doktor Notu:", Location = new Point(12, y + 4) });
+        txtDoktorNotu = new MemoEdit { Location = new Point(132, y), Size = new Size(530, 50) };
         pnlSag.Controls.Add(txtDoktorNotu);
-        y += 58;
+        y += 60;
 
-        pnlSag.Controls.Add(new Label
-        {
-            Text = "Reçete İlaç Ekleme",
-            Location = new Point(12, y),
-            Size = new Size(200, 24),
-            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(44, 62, 80)
-        });
-        y += 28;
+        var lblReceteBaslik = new LabelControl { Text = "Reçete İlaç Ekleme", Location = new Point(12, y) };
+        lblReceteBaslik.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+        pnlSag.Controls.Add(lblReceteBaslik);
+        y += 26;
 
-        pnlSag.Controls.Add(new Label { Text = "İlaç:", Location = new Point(12, y + 3), Size = new Size(45, 24) });
-        cmbIlac = new ComboBox { Location = new Point(60, y), Size = new Size(240, 26), DropDownStyle = ComboBoxStyle.DropDownList };
-        pnlSag.Controls.Add(cmbIlac);
+        pnlSag.Controls.Add(new LabelControl { Text = "İlaç:", Location = new Point(12, y + 4) });
+        lueIlac = new LookUpEdit { Location = new Point(56, y), Size = new Size(245, 26) };
+        pnlSag.Controls.Add(lueIlac);
 
-        pnlSag.Controls.Add(new Label { Text = "Doz:", Location = new Point(310, y + 3), Size = new Size(40, 24) });
-        txtDoz = new TextBox { Location = new Point(352, y), Size = new Size(90, 26), Text = "2x1" };
+        pnlSag.Controls.Add(new LabelControl { Text = "Doz:", Location = new Point(310, y + 4) });
+        txtDoz = new TextEdit { Location = new Point(348, y), Size = new Size(90, 26), Text = "2x1" };
         pnlSag.Controls.Add(txtDoz);
 
-        pnlSag.Controls.Add(new Label { Text = "Kullanım:", Location = new Point(450, y + 3), Size = new Size(65, 24) });
-        txtKullanim = new TextBox { Location = new Point(518, y), Size = new Size(132, 26), Text = "Tok karnına" };
+        pnlSag.Controls.Add(new LabelControl { Text = "Kullanım:", Location = new Point(448, y + 4) });
+        txtKullanim = new TextEdit { Location = new Point(512, y), Size = new Size(150, 26), Text = "Tok karnına" };
         pnlSag.Controls.Add(txtKullanim);
         y += 34;
 
-        pnlSag.Controls.Add(new Label { Text = "Adet:", Location = new Point(12, y + 3), Size = new Size(45, 24) });
-        numAdet = new NumericUpDown { Location = new Point(60, y), Size = new Size(70, 26), Minimum = 1, Maximum = 20, Value = 1 };
-        pnlSag.Controls.Add(numAdet);
+        pnlSag.Controls.Add(new LabelControl { Text = "Adet:", Location = new Point(12, y + 4) });
+        spnAdet = new SpinEdit { Location = new Point(56, y), Size = new Size(70, 26) };
+        spnAdet.Properties.MinValue = 1;
+        spnAdet.Properties.MaxValue = 20;
+        spnAdet.Properties.IsFloatValue = false;
+        spnAdet.Value = 1;
+        pnlSag.Controls.Add(spnAdet);
 
-        pnlSag.Controls.Add(new Label { Text = "Süre (Gün):", Location = new Point(145, y + 3), Size = new Size(80, 24) });
-        numSureGun = new NumericUpDown { Location = new Point(228, y), Size = new Size(70, 26), Minimum = 1, Maximum = 90, Value = 7 };
-        pnlSag.Controls.Add(numSureGun);
+        pnlSag.Controls.Add(new LabelControl { Text = "Süre (Gün):", Location = new Point(140, y + 4) });
+        spnSureGun = new SpinEdit { Location = new Point(222, y), Size = new Size(78, 26) };
+        spnSureGun.Properties.MinValue = 1;
+        spnSureGun.Properties.MaxValue = 90;
+        spnSureGun.Properties.IsFloatValue = false;
+        spnSureGun.Value = 7;
+        pnlSag.Controls.Add(spnSureGun);
 
-        var btnIlacEkle = new Button
-        {
-            Text = "İlaç Ekle (Alerji Kontrolü)",
-            Location = new Point(310, y - 2),
-            Size = new Size(195, 30),
-            BackColor = Color.FromArgb(41, 128, 185),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        var btnIlacEkle = new SimpleButton { Text = "İlaç Ekle (Alerji Kontrolü)", Location = new Point(310, y - 2), Size = new Size(195, 30) };
         btnIlacEkle.Click += BtnIlacEkle_Click;
         pnlSag.Controls.Add(btnIlacEkle);
 
-        var btnIlacCikar = new Button
-        {
-            Text = "Seçileni Çıkar",
-            Location = new Point(515, y - 2),
-            Size = new Size(135, 30),
-            BackColor = Color.FromArgb(192, 57, 43),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        var btnIlacCikar = new SimpleButton { Text = "Seçileni Çıkar", Location = new Point(514, y - 2), Size = new Size(148, 30) };
         btnIlacCikar.Click += BtnIlacCikar_Click;
         pnlSag.Controls.Add(btnIlacCikar);
         y += 38;
 
-        dgvReceteIlaclari = new DataGridView
-        {
-            Location = new Point(12, y),
-            Size = new Size(638, 120),
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            BackgroundColor = Color.White
-        };
-        pnlSag.Controls.Add(dgvReceteIlaclari);
-        y += 128;
+        gridReceteIlaclari = new GridControl { Location = new Point(12, y), Size = new Size(650, 140) };
+        viewReceteIlaclari = new GridView(gridReceteIlaclari);
+        gridReceteIlaclari.MainView = viewReceteIlaclari;
+        viewReceteIlaclari.OptionsBehavior.Editable = false;
+        viewReceteIlaclari.OptionsFind.AlwaysVisible = false;
+        viewReceteIlaclari.OptionsView.ShowAutoFilterRow = false;
+        viewReceteIlaclari.OptionsView.ShowGroupPanel = false;
+        viewReceteIlaclari.OptionsView.ColumnAutoWidth = true;
+        pnlSag.Controls.Add(gridReceteIlaclari);
+        y += 148;
 
-        pnlSag.Controls.Add(new Label { Text = "Reçete Açıklama:", Location = new Point(12, y + 3), Size = new Size(115, 24) });
-        txtReceteAciklama = new TextBox { Location = new Point(132, y), Size = new Size(518, 26) };
+        pnlSag.Controls.Add(new LabelControl { Text = "Reçete Açıklama:", Location = new Point(12, y + 4) });
+        txtReceteAciklama = new TextEdit { Location = new Point(132, y), Size = new Size(530, 26) };
         pnlSag.Controls.Add(txtReceteAciklama);
         y += 36;
 
-        var btnKaydet = new Button
-        {
-            Text = "Muayene ve Reçeteyi Kaydet",
-            Location = new Point(12, y),
-            Size = new Size(215, 36),
-            BackColor = Color.FromArgb(39, 174, 96),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        var btnKaydet = new SimpleButton { Text = "Muayene & Reçete Kaydet", Location = new Point(12, y), Size = new Size(195, 34) };
         btnKaydet.Click += BtnKaydet_Click;
 
-        btnAiAnaliz = new Button
-        {
-            Text = "AI İlaç & Alerji Analizi",
-            Location = new Point(236, y),
-            Size = new Size(200, 36),
-            BackColor = Color.FromArgb(142, 68, 173),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        btnReceteOnizle = new SimpleButton { Text = "Son Reçete Önizle (QR)", Location = new Point(215, y), Size = new Size(165, 34), Enabled = false };
+        btnReceteOnizle.Click += (_, _) => ReceteOnizle(_sonReceteId);
+
+        btnRecetePdf = new SimpleButton { Text = "Son Reçete PDF Kaydet", Location = new Point(388, y), Size = new Size(165, 34), Enabled = false };
+        btnRecetePdf.Click += (_, _) => RecetePdfKaydet(_sonReceteId);
+
+        pnlSag.Controls.AddRange(new Control[] { lblHastaOzet, lblAlerjiUyari, btnKaydet, btnReceteOnizle, btnRecetePdf });
+        y += 42;
+
+        btnAiAnaliz = new SimpleButton { Text = "AI İlaç & Alerji Analizi", Location = new Point(12, y), Size = new Size(210, 32) };
         btnAiAnaliz.Click += BtnAiAnaliz_Click;
 
-        btnAiGecmis = new Button
-        {
-            Text = "AI Hasta Geçmişi",
-            Location = new Point(445, y),
-            Size = new Size(205, 36),
-            BackColor = Color.FromArgb(52, 73, 94),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        btnAiGecmis = new SimpleButton { Text = "AI Hasta Geçmişi", Location = new Point(230, y), Size = new Size(205, 32) };
         btnAiGecmis.Click += BtnAiGecmis_Click;
 
-        pnlSag.Controls.AddRange(new Control[] { lblHastaOzet, lblAlerjiUyari, btnKaydet, btnAiAnaliz, btnAiGecmis });
-        y += 44;
+        btnAiBilgilendirme = new SimpleButton { Text = "AI Hasta Bilgilendirme", Location = new Point(443, y), Size = new Size(219, 32) };
+        btnAiBilgilendirme.Click += BtnAiBilgilendirme_Click;
 
-        txtAiSonuc = new TextBox
-        {
-            Location = new Point(12, y),
-            Size = new Size(638, 125),
-            Multiline = true,
-            ReadOnly = true,
-            ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(248, 249, 250)
-        };
+        pnlSag.Controls.AddRange(new Control[] { btnAiAnaliz, btnAiGecmis, btnAiBilgilendirme });
+        y += 40;
+
+        txtAiSonuc = new MemoEdit { Location = new Point(12, y), Size = new Size(650, 125) };
+        txtAiSonuc.Properties.ReadOnly = true;
         pnlSag.Controls.Add(txtAiSonuc);
 
         split.Panel2.Controls.Add(pnlSag);
-        Controls.Add(split);
+        parentTab.Controls.Add(split);
+    }
+
+    private void GecmisRecetelerSekmesiOlustur(XtraTabPage parentTab)
+    {
+        var pnlUst = new PanelControl
+        {
+            Dock = DockStyle.Top,
+            Height = 48,
+            Padding = new Padding(8)
+        };
+
+        var lblBaslik = new LabelControl
+        {
+            Text = "Kayıtlı E-Reçeteler (İstediğiniz reçeteyi seçip QR kodlu önizleme veya PDF çıktısı alabilirsiniz)",
+            Location = new Point(10, 14)
+        };
+        lblBaslik.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+
+        var btnYenile = new SimpleButton { Text = "Yenile", Dock = DockStyle.Right, Width = 95 };
+        btnYenile.Click += (_, _) => GecmisReceteleriYukle();
+
+        var btnTabloAktar = new SimpleButton { Text = "Listeyi Excel Aktar", Dock = DockStyle.Right, Width = 140 };
+        btnTabloAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridGecmisReceteler, "Gecmis_Receteler", this);
+
+        var btnArsivPdf = new SimpleButton { Text = "Seçili Reçeteyi PDF Kaydet", Dock = DockStyle.Right, Width = 185 };
+        btnArsivPdf.Click += (_, _) =>
+        {
+            var idObj = viewGecmisReceteler.GetFocusedRowCellValue("Id");
+            RecetePdfKaydet(idObj != null ? Convert.ToInt32(idObj) : null);
+        };
+
+        var btnArsivOnizle = new SimpleButton { Text = "Seçili Reçeteyi Önizle (QR)", Dock = DockStyle.Right, Width = 190 };
+        btnArsivOnizle.Click += (_, _) =>
+        {
+            var idObj = viewGecmisReceteler.GetFocusedRowCellValue("Id");
+            ReceteOnizle(idObj != null ? Convert.ToInt32(idObj) : null);
+        };
+
+        pnlUst.Controls.Add(btnYenile);
+        pnlUst.Controls.Add(btnTabloAktar);
+        pnlUst.Controls.Add(btnArsivPdf);
+        pnlUst.Controls.Add(btnArsivOnizle);
+        pnlUst.Controls.Add(lblBaslik);
+
+        gridGecmisReceteler = new GridControl { Dock = DockStyle.Fill };
+        viewGecmisReceteler = new GridView(gridGecmisReceteler);
+        gridGecmisReceteler.MainView = viewGecmisReceteler;
+        viewGecmisReceteler.OptionsBehavior.Editable = false;
+        viewGecmisReceteler.OptionsFind.AlwaysVisible = true;
+        viewGecmisReceteler.OptionsView.ShowAutoFilterRow = true;
+        viewGecmisReceteler.OptionsView.ShowGroupPanel = true;
+        viewGecmisReceteler.OptionsView.ColumnAutoWidth = true;
+        viewGecmisReceteler.DoubleClick += (_, _) =>
+        {
+            var idObj = viewGecmisReceteler.GetFocusedRowCellValue("Id");
+            if (idObj != null)
+            {
+                ReceteOnizle(Convert.ToInt32(idObj));
+            }
+        };
+
+        parentTab.Controls.Add(gridGecmisReceteler);
+        parentTab.Controls.Add(pnlUst);
     }
 
     private void VerileriYukle()
@@ -261,15 +311,22 @@ public class FrmMuayeneRecete : Form
         try
         {
             _tumIlaclar = _muayeneReceteService.TumIlaclariGetir();
-            cmbIlac.DataSource = _tumIlaclar.Select(i => new { i.Id, Ad = $"{i.Ad} - {i.EtkenMadde}" }).ToList();
-            cmbIlac.DisplayMember = "Ad";
-            cmbIlac.ValueMember = "Id";
+            lueIlac.Properties.DataSource = _tumIlaclar.Select(i => new { i.Id, Ad = $"{i.Ad} - {i.EtkenMadde}" }).ToList();
+            lueIlac.Properties.DisplayMember = "Ad";
+            lueIlac.Properties.ValueMember = "Id";
+            lueIlac.Properties.Columns.Clear();
+            lueIlac.Properties.Columns.Add(new LookUpColumnInfo("Ad", "İlaç"));
+            if (_tumIlaclar.Any())
+            {
+                lueIlac.EditValue = _tumIlaclar[0].Id;
+            }
 
             RandevulariYukle();
+            GecmisReceteleriYukle();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -286,13 +343,15 @@ public class FrmMuayeneRecete : Form
                 .Where(r => r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Muayenede)
                 .ToList();
 
-            dgvAktifRandevular.DataSource = _aktifRandevular.Select(r => new
+            gridAktifRandevular.DataSource = _aktifRandevular.Select(r => new
             {
                 r.Id,
                 Tarih = r.RandevuTarihi.ToString("dd.MM HH:mm"),
                 Hasta = r.Hasta?.TamAd ?? string.Empty,
-                Durum = r.Durum.ToString()
+                Durum = RandevuService.DurumMetni(r.Durum)
             }).ToList();
+
+            GridUiHelper.GorunumuDuzenle(viewAktifRandevular);
 
             if (!_aktifRandevular.Any())
             {
@@ -303,19 +362,57 @@ public class FrmMuayeneRecete : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
-    private void DgvAktifRandevular_SelectionChanged(object? sender, EventArgs e)
+    private void GecmisReceteleriYukle()
     {
-        if (dgvAktifRandevular.CurrentRow == null || dgvAktifRandevular.CurrentRow.Cells["Id"].Value == null)
+        try
+        {
+            int? doktorId = AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor
+                ? AuthService.AktifKullanici.DoktorId
+                : null;
+
+            var receteler = _muayeneReceteService.TumReceteleriGetir(doktorId);
+            gridGecmisReceteler.DataSource = receteler.Select(r => new
+            {
+                r.Id,
+                r.ReceteKodu,
+                Tarih = r.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm"),
+                Hasta = r.Muayene?.Randevu?.Hasta?.TamAd ?? "-",
+                Doktor = r.Muayene?.Randevu?.Doktor != null
+                    ? $"{r.Muayene.Randevu.Doktor.Unvan} {r.Muayene.Randevu.Doktor.TamAd}"
+                    : "-",
+                TaniKodu = r.Muayene?.TaniKodu ?? "-",
+                Teshis = r.Muayene?.Teshis ?? "-",
+                IlacSayisi = r.ReceteDetaylari.Count
+            }).ToList();
+
+            GridUiHelper.GorunumuDuzenle(viewGecmisReceteler);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void ViewAktifRandevular_FocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
+    {
+        var idObj = viewAktifRandevular.GetFocusedRowCellValue("Id");
+        if (idObj == null)
         {
             return;
         }
 
-        int id = Convert.ToInt32(dgvAktifRandevular.CurrentRow.Cells["Id"].Value);
+        int id = Convert.ToInt32(idObj);
+        int? oncekiId = _seciliRandevu?.Id;
         _seciliRandevu = _aktifRandevular.FirstOrDefault(r => r.Id == id);
+
+        if (oncekiId.HasValue && oncekiId.Value != id)
+        {
+            MuayeneAlanlariniTemizle();
+        }
 
         if (_seciliRandevu?.Hasta == null)
         {
@@ -329,23 +426,40 @@ public class FrmMuayeneRecete : Form
             : $"ALERJİ UYARISI: {hasta.Alerjiler}";
     }
 
+    private void MuayeneAlanlariniTemizle()
+    {
+        txtTaniKodu.Text = string.Empty;
+        txtTeshis.Text = string.Empty;
+        txtDoktorNotu.Text = string.Empty;
+        txtReceteAciklama.Text = string.Empty;
+        txtAiSonuc.Text = string.Empty;
+        _secilenDetaylar.Clear();
+        ReceteTablosunuYenile();
+    }
+
     private void BtnIlacEkle_Click(object? sender, EventArgs e)
     {
         try
         {
             if (_seciliRandevu?.Hasta == null)
             {
-                MessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (!_tumIlaclar.Any() || cmbIlac.SelectedValue == null)
+            if (!_tumIlaclar.Any() || lueIlac.EditValue == null)
             {
-                MessageBox.Show("Sistemde eklenebilecek ilaç kaydı bulunmamaktadır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Sistemde eklenebilecek ilaç kaydı bulunmamaktadır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int ilacId = Convert.ToInt32(cmbIlac.SelectedValue);
+            int ilacId = Convert.ToInt32(lueIlac.EditValue);
+            if (_secilenDetaylar.Any(d => d.IlacId == ilacId))
+            {
+                XtraMessageBox.Show("Bu ilaç reçete listesine zaten eklenmiş.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             var ilac = _tumIlaclar.FirstOrDefault(i => i.Id == ilacId);
             if (ilac == null)
             {
@@ -355,7 +469,7 @@ public class FrmMuayeneRecete : Form
             string alerjiUyarisi = _muayeneReceteService.AlerjiKontroluYap(_seciliRandevu.Hasta, new[] { ilac });
             if (!string.IsNullOrWhiteSpace(alerjiUyarisi))
             {
-                var karar = MessageBox.Show(
+                var karar = XtraMessageBox.Show(
                     $"{alerjiUyarisi}\n\nYine de bu ilacı reçeteye eklemek istiyor musunuz?",
                     "İlaç - Alerji Uyarısı",
                     MessageBoxButtons.YesNo,
@@ -373,37 +487,39 @@ public class FrmMuayeneRecete : Form
                 Ilac = ilac,
                 Doz = txtDoz.Text.Trim(),
                 KullanimSekli = txtKullanim.Text.Trim(),
-                Adet = (int)numAdet.Value,
-                SureGun = (int)numSureGun.Value
+                Adet = (int)spnAdet.Value,
+                SureGun = (int)spnSureGun.Value
             });
 
             ReceteTablosunuYenile();
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"İlaç eklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"İlaç eklenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void BtnIlacCikar_Click(object? sender, EventArgs e)
     {
-        if (dgvReceteIlaclari.CurrentRow == null)
+        try
         {
-            return;
+            int index = viewReceteIlaclari.GetFocusedDataSourceRowIndex();
+            if (index >= 0 && index < _secilenDetaylar.Count)
+            {
+                _secilenDetaylar.RemoveAt(index);
+                ReceteTablosunuYenile();
+            }
         }
-
-        int index = dgvReceteIlaclari.CurrentRow.Index;
-        if (index >= 0 && index < _secilenDetaylar.Count)
+        catch (Exception ex)
         {
-            _secilenDetaylar.RemoveAt(index);
-            ReceteTablosunuYenile();
+            XtraMessageBox.Show($"İlaç çıkarılırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void ReceteTablosunuYenile()
     {
-        dgvReceteIlaclari.DataSource = null;
-        dgvReceteIlaclari.DataSource = _secilenDetaylar.Select(d => new
+        gridReceteIlaclari.DataSource = null;
+        gridReceteIlaclari.DataSource = _secilenDetaylar.Select(d => new
         {
             Ilac = d.Ilac?.Ad ?? string.Empty,
             EtkenMadde = d.Ilac?.EtkenMadde ?? string.Empty,
@@ -412,6 +528,7 @@ public class FrmMuayeneRecete : Form
             d.Adet,
             d.SureGun
         }).ToList();
+        GridUiHelper.GorunumuDuzenle(viewReceteIlaclari);
     }
 
     private void BtnKaydet_Click(object? sender, EventArgs e)
@@ -420,14 +537,37 @@ public class FrmMuayeneRecete : Form
         {
             if (_seciliRandevu == null)
             {
-                MessageBox.Show("Lütfen muayene edilecek randevuyu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen muayene edilecek randevuyu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(txtTeshis.Text))
             {
-                MessageBox.Show("Lütfen teşhis bilgisini giriniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen teşhis bilgisini giriniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
+            }
+
+            if (_seciliRandevu.Hasta != null && _secilenDetaylar.Any())
+            {
+                var seciliIlaclar = _secilenDetaylar
+                    .Where(d => d.Ilac != null)
+                    .Select(d => d.Ilac!)
+                    .ToList();
+
+                string sonAlerjiUyarisi = _muayeneReceteService.AlerjiKontroluYap(_seciliRandevu.Hasta, seciliIlaclar);
+                if (!string.IsNullOrWhiteSpace(sonAlerjiUyarisi))
+                {
+                    var onay = XtraMessageBox.Show(
+                        $"KAYIT ÖNCESİ SON ALERJİ KONTROLÜ:\n\n{sonAlerjiUyarisi}\n\nSorumluluğu onaylayarak reçeteyi kaydetmek istiyor musunuz?",
+                        "Kritik Alerji Onayı",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning);
+
+                    if (onay != DialogResult.Yes)
+                    {
+                        return;
+                    }
+                }
             }
 
             var muayene = new Muayene
@@ -443,23 +583,91 @@ public class FrmMuayeneRecete : Form
                 _secilenDetaylar,
                 string.IsNullOrWhiteSpace(txtReceteAciklama.Text) ? null : txtReceteAciklama.Text.Trim());
 
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
             {
-                txtTaniKodu.Clear();
-                txtTeshis.Clear();
-                txtDoktorNotu.Clear();
-                txtReceteAciklama.Clear();
-                _secilenDetaylar.Clear();
-                ReceteTablosunuYenile();
+                if (sonuc.Recete != null)
+                {
+                    _sonReceteId = sonuc.Recete.Id;
+                    btnReceteOnizle.Enabled = true;
+                    btnRecetePdf.Enabled = true;
+                }
+
+                MuayeneAlanlariniTemizle();
                 RandevulariYukle();
+                GecmisReceteleriYukle();
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Muayene ve reçete kaydedilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Muayene ve reçete kaydedilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void ReceteOnizle(int? receteId)
+    {
+        try
+        {
+            if (!receteId.HasValue)
+            {
+                XtraMessageBox.Show("Önizleme için lütfen bir reçete seçiniz veya kaydediniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var raporVeri = _raporVeriService.ReceteDetayRaporuGetir(receteId.Value);
+            if (raporVeri == null)
+            {
+                XtraMessageBox.Show("Reçete rapor verisi bulunamadı.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using var rapor = new ReceteReport(raporVeri);
+            using var printTool = new ReportPrintTool(rapor);
+            printTool.ShowPreviewDialog();
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show($"Reçete önizleme açılırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void RecetePdfKaydet(int? receteId)
+    {
+        try
+        {
+            if (!receteId.HasValue)
+            {
+                XtraMessageBox.Show("PDF çıktısı için lütfen bir reçete seçiniz veya kaydediniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var raporVeri = _raporVeriService.ReceteDetayRaporuGetir(receteId.Value);
+            if (raporVeri == null)
+            {
+                XtraMessageBox.Show("Reçete rapor verisi bulunamadı.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using var dialog = new SaveFileDialog
+            {
+                Filter = "PDF Dosyası (*.pdf)|*.pdf",
+                FileName = $"{raporVeri.ReceteKodu}.pdf"
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            using var rapor = new ReceteReport(raporVeri);
+            rapor.ExportToPdf(dialog.FileName);
+            XtraMessageBox.Show($"Reçete PDF olarak kaydedildi:\n{dialog.FileName}", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show($"Reçete PDF olarak kaydedilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -467,7 +675,7 @@ public class FrmMuayeneRecete : Form
     {
         if (_seciliRandevu?.Hasta == null)
         {
-            MessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -478,7 +686,7 @@ public class FrmMuayeneRecete : Form
 
         if (!ilaclar.Any())
         {
-            MessageBox.Show("Analiz için reçete listesine en az bir ilaç ekleyiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("Analiz için reçete listesine en az bir ilaç ekleyiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -492,7 +700,7 @@ public class FrmMuayeneRecete : Form
         }
         catch (Exception ex)
         {
-            txtAiSonuc.Text = $"Hata: {ex.Message}";
+            XtraMessageBox.Show($"AI ilaç analizi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -504,7 +712,7 @@ public class FrmMuayeneRecete : Form
     {
         if (_seciliRandevu?.Hasta == null)
         {
-            MessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -519,12 +727,46 @@ public class FrmMuayeneRecete : Form
         }
         catch (Exception ex)
         {
-            txtAiSonuc.Text = $"Hata: {ex.Message}";
+            XtraMessageBox.Show($"AI geçmiş özeti alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
             btnAiGecmis.Enabled = true;
         }
     }
-}
 
+    private async void BtnAiBilgilendirme_Click(object? sender, EventArgs e)
+    {
+        if (_seciliRandevu?.Hasta == null)
+        {
+            XtraMessageBox.Show("Lütfen önce bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        try
+        {
+            btnAiBilgilendirme.Enabled = false;
+            txtAiSonuc.Text = "Yapay zeka hasta bilgilendirme notunu hazırlıyor...";
+
+            var ilaclar = _secilenDetaylar
+                .Where(d => d.Ilac != null)
+                .Select(d => d.Ilac!)
+                .ToList();
+
+            string notMetni = await _aiService.HastaBilgilendirmeNotuUretAsync(
+                _seciliRandevu.Hasta,
+                ilaclar,
+                txtTeshis.Text.Trim());
+
+            txtAiSonuc.Text = notMetni;
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show($"AI hasta bilgilendirme notu oluşturulurken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            btnAiBilgilendirme.Enabled = true;
+        }
+    }
+}

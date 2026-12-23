@@ -1,28 +1,32 @@
 using AkilliKlinik.Entities;
 using AkilliKlinik.Interfaces;
 using AkilliKlinik.Services;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 
 namespace AkilliKlinik.Forms;
 
-public class FrmHastalar : Form
+public class FrmHastalar : XtraForm
 {
     private readonly HastaService _hastaService = new();
     private readonly MuayeneReceteService _muayeneReceteService = new();
     private readonly IKlinikAiService _aiService = new KlinikAiService();
 
-    private DataGridView dgvHastalar = null!;
-    private TextBox txtAra = null!;
-    private TextBox txtTc = null!;
-    private TextBox txtAd = null!;
-    private TextBox txtSoyad = null!;
-    private TextBox txtTelefon = null!;
-    private DateTimePicker dtpDogumTarihi = null!;
-    private ComboBox cmbKanGrubu = null!;
-    private ComboBox cmbSigorta = null!;
-    private TextBox txtAlerjiler = null!;
-    private TextBox txtKronik = null!;
-    private TextBox txtAiOzet = null!;
-    private Button btnAiOzet = null!;
+    private GridControl gridHastalar = null!;
+    private GridView viewHastalar = null!;
+    private TextEdit txtTc = null!;
+    private TextEdit txtAd = null!;
+    private TextEdit txtSoyad = null!;
+    private TextEdit txtTelefon = null!;
+    private DateEdit deDogumTarihi = null!;
+    private ComboBoxEdit cmbKanGrubu = null!;
+    private ComboBoxEdit cmbSigorta = null!;
+    private TextEdit txtAlerjiler = null!;
+    private TextEdit txtKronik = null!;
+    private MemoEdit txtAiOzet = null!;
+    private SimpleButton btnAiOzet = null!;
 
     private int? _seciliHastaId;
     private List<Hasta> _tumHastalar = new();
@@ -35,160 +39,118 @@ public class FrmHastalar : Form
 
     private void InitializeLayout()
     {
-        BackColor = Color.FromArgb(242, 245, 249);
-        Font = new Font("Segoe UI", 9.5F);
+        Text = "Hasta Yönetimi";
 
-        var split = new SplitContainer
+        var split = new SplitContainerControl
         {
             Dock = DockStyle.Fill,
-            Orientation = Orientation.Vertical,
-            SplitterDistance = 560
+            Horizontal = true,
+            SplitterPosition = 620
         };
 
-        var pnlSolUst = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 44,
-            Padding = new Padding(4)
-        };
+        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 42, Padding = new Padding(6) };
+        var lblListe = new LabelControl { Text = "Kayıtlı Hastalar", Location = new Point(8, 12) };
+        lblListe.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Dock = DockStyle.Right, Width = 135 };
+        btnDisaAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridHastalar, "Hasta_Listesi", this);
+        pnlSolUst.Controls.Add(btnDisaAktar);
+        pnlSolUst.Controls.Add(lblListe);
 
-        var lblAra = new Label
-        {
-            Text = "Ara (Ad / TC):",
-            Location = new Point(6, 11),
-            Size = new Size(95, 24)
-        };
+        gridHastalar = new GridControl { Dock = DockStyle.Fill };
+        viewHastalar = new GridView(gridHastalar);
+        gridHastalar.MainView = viewHastalar;
+        viewHastalar.OptionsBehavior.Editable = false;
+        viewHastalar.OptionsFind.AlwaysVisible = true;
+        viewHastalar.OptionsView.ShowAutoFilterRow = true;
+        viewHastalar.OptionsView.ShowGroupPanel = true;
+        viewHastalar.OptionsView.ColumnAutoWidth = true;
+        viewHastalar.FocusedRowChanged += ViewHastalar_FocusedRowChanged;
 
-        txtAra = new TextBox
-        {
-            Location = new Point(105, 8),
-            Size = new Size(260, 26)
-        };
-        txtAra.TextChanged += (_, _) => ListeFiltrele();
-
-        pnlSolUst.Controls.Add(lblAra);
-        pnlSolUst.Controls.Add(txtAra);
-
-        dgvHastalar = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            MultiSelect = false,
-            BackgroundColor = Color.White
-        };
-        dgvHastalar.SelectionChanged += DgvHastalar_SelectionChanged;
-
-        split.Panel1.Controls.Add(dgvHastalar);
+        split.Panel1.Controls.Add(gridHastalar);
         split.Panel1.Controls.Add(pnlSolUst);
 
-        var pnlSag = new Panel
+        var pnlSag = new XtraScrollableControl
         {
             Dock = DockStyle.Fill,
-            AutoScroll = true,
-            Padding = new Padding(12),
-            BackColor = Color.White
+            Padding = new Padding(12)
         };
 
         int y = 12;
         txtTc = FormAlaniEkle(pnlSag, "TC Kimlik No:", ref y);
-        txtTc.MaxLength = 11;
+        txtTc.Properties.MaxLength = 11;
         txtAd = FormAlaniEkle(pnlSag, "Ad:", ref y);
         txtSoyad = FormAlaniEkle(pnlSag, "Soyad:", ref y);
         txtTelefon = FormAlaniEkle(pnlSag, "Telefon:", ref y);
 
-        var lblDogum = new Label { Text = "Doğum Tarihi:", Location = new Point(12, y + 3), Size = new Size(125, 24) };
-        dtpDogumTarihi = new DateTimePicker { Location = new Point(142, y), Size = new Size(240, 26), Format = DateTimePickerFormat.Short };
-        pnlSag.Controls.Add(lblDogum);
-        pnlSag.Controls.Add(dtpDogumTarihi);
+        pnlSag.Controls.Add(new LabelControl { Text = "Doğum Tarihi:", Location = new Point(12, y + 4), Size = new Size(125, 22) });
+        deDogumTarihi = new DateEdit { Location = new Point(142, y), Size = new Size(245, 26), DateTime = DateTime.Today.AddYears(-30) };
+        pnlSag.Controls.Add(deDogumTarihi);
         y += 34;
 
-        var lblKan = new Label { Text = "Kan Grubu:", Location = new Point(12, y + 3), Size = new Size(125, 24) };
-        cmbKanGrubu = new ComboBox { Location = new Point(142, y), Size = new Size(240, 26), DropDownStyle = ComboBoxStyle.DropDownList };
-        cmbKanGrubu.Items.AddRange(new object[] { "A Rh+", "A Rh-", "B Rh+", "B Rh-", "AB Rh+", "AB Rh-", "0 Rh+", "0 Rh-" });
+        pnlSag.Controls.Add(new LabelControl { Text = "Kan Grubu:", Location = new Point(12, y + 4), Size = new Size(125, 22) });
+        cmbKanGrubu = new ComboBoxEdit { Location = new Point(142, y), Size = new Size(245, 26) };
+        cmbKanGrubu.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        cmbKanGrubu.Properties.Items.AddRange(new object[] { "A Rh+", "A Rh-", "B Rh+", "B Rh-", "AB Rh+", "AB Rh-", "0 Rh+", "0 Rh-" });
         cmbKanGrubu.SelectedIndex = 0;
-        pnlSag.Controls.Add(lblKan);
         pnlSag.Controls.Add(cmbKanGrubu);
         y += 34;
 
-        var lblSigorta = new Label { Text = "Sigorta Türü:", Location = new Point(12, y + 3), Size = new Size(125, 24) };
-        cmbSigorta = new ComboBox { Location = new Point(142, y), Size = new Size(240, 26), DropDownStyle = ComboBoxStyle.DropDownList };
-        cmbSigorta.Items.AddRange(new object[] { "SGK", "Özel Sigorta", "Tamamlayıcı Sigorta", "Ücretli" });
+        pnlSag.Controls.Add(new LabelControl { Text = "Sigorta Türü:", Location = new Point(12, y + 4), Size = new Size(125, 22) });
+        cmbSigorta = new ComboBoxEdit { Location = new Point(142, y), Size = new Size(245, 26) };
+        cmbSigorta.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        cmbSigorta.Properties.Items.AddRange(new object[] { "SGK", "Özel Sigorta", "Tamamlayıcı Sigorta", "Ücretli" });
         cmbSigorta.SelectedIndex = 0;
-        pnlSag.Controls.Add(lblSigorta);
         pnlSag.Controls.Add(cmbSigorta);
         y += 34;
 
         txtAlerjiler = FormAlaniEkle(pnlSag, "Alerjiler:", ref y);
         txtKronik = FormAlaniEkle(pnlSag, "Kronik Hastalıklar:", ref y);
 
-        var btnEkle = ButonOlustur("Ekle", new Point(12, y + 6), Color.FromArgb(39, 174, 96));
+        var btnEkle = new SimpleButton { Text = "Ekle", Location = new Point(12, y + 6), Size = new Size(88, 34) };
         btnEkle.Click += BtnEkle_Click;
 
-        var btnGuncelle = ButonOlustur("Güncelle", new Point(108, y + 6), Color.FromArgb(41, 128, 185));
+        var btnGuncelle = new SimpleButton { Text = "Güncelle", Location = new Point(108, y + 6), Size = new Size(88, 34) };
         btnGuncelle.Click += BtnGuncelle_Click;
 
-        var btnSil = ButonOlustur("Sil", new Point(204, y + 6), Color.FromArgb(192, 57, 43));
+        var btnSil = new SimpleButton { Text = "Sil", Location = new Point(204, y + 6), Size = new Size(88, 34) };
         btnSil.Click += BtnSil_Click;
 
-        var btnTemizle = ButonOlustur("Temizle", new Point(300, y + 6), Color.FromArgb(127, 140, 141));
+        var btnTemizle = new SimpleButton { Text = "Temizle", Location = new Point(300, y + 6), Size = new Size(88, 34) };
         btnTemizle.Click += (_, _) => FormuTemizle();
 
         pnlSag.Controls.AddRange(new Control[] { btnEkle, btnGuncelle, btnSil, btnTemizle });
         y += 50;
 
-        btnAiOzet = new Button
+        btnAiOzet = new SimpleButton
         {
             Text = "AI Hasta Geçmişi Özeti Al",
             Location = new Point(12, y),
-            Size = new Size(370, 34),
-            BackColor = Color.FromArgb(142, 68, 173),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Size = new Size(375, 34)
         };
         btnAiOzet.Click += BtnAiOzet_Click;
         pnlSag.Controls.Add(btnAiOzet);
         y += 42;
 
-        txtAiOzet = new TextBox
+        txtAiOzet = new MemoEdit
         {
             Location = new Point(12, y),
-            Size = new Size(370, 140),
-            Multiline = true,
-            ReadOnly = true,
-            ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(248, 249, 250)
+            Size = new Size(375, 160)
         };
+        txtAiOzet.Properties.ReadOnly = true;
         pnlSag.Controls.Add(txtAiOzet);
 
         split.Panel2.Controls.Add(pnlSag);
         Controls.Add(split);
     }
 
-    private TextBox FormAlaniEkle(Panel panel, string etiket, ref int y)
+    private TextEdit FormAlaniEkle(Control panel, string etiket, ref int y)
     {
-        var lbl = new Label { Text = etiket, Location = new Point(12, y + 3), Size = new Size(125, 24) };
-        var txt = new TextBox { Location = new Point(142, y), Size = new Size(240, 26) };
+        var lbl = new LabelControl { Text = etiket, Location = new Point(12, y + 4), Size = new Size(125, 22) };
+        var txt = new TextEdit { Location = new Point(142, y), Size = new Size(245, 26) };
         panel.Controls.Add(lbl);
         panel.Controls.Add(txt);
         y += 34;
         return txt;
-    }
-
-    private Button ButonOlustur(string metin, Point konum, Color renk)
-    {
-        return new Button
-        {
-            Text = metin,
-            Location = konum,
-            Size = new Size(88, 34),
-            BackColor = renk,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
     }
 
     private void HastalariYukle()
@@ -196,44 +158,34 @@ public class FrmHastalar : Form
         try
         {
             _tumHastalar = _hastaService.TumHastalariGetir();
-            ListeFiltrele();
+            gridHastalar.DataSource = _tumHastalar.Select(h => new
+            {
+                h.Id,
+                h.TCKimlik,
+                h.Ad,
+                h.Soyad,
+                h.Telefon,
+                h.KanGrubu,
+                h.Alerjiler,
+                h.SigortaTuru
+            }).ToList();
+            GridUiHelper.GorunumuDuzenle(viewHastalar);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
-    private void ListeFiltrele()
+    private void ViewHastalar_FocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
     {
-        string aranan = txtAra.Text.Trim().ToLower();
-        var filtreli = string.IsNullOrWhiteSpace(aranan)
-            ? _tumHastalar
-            : _tumHastalar.Where(h =>
-                h.TamAd.ToLower().Contains(aranan) ||
-                h.TCKimlik.Contains(aranan)).ToList();
-
-        dgvHastalar.DataSource = filtreli.Select(h => new
-        {
-            h.Id,
-            h.TCKimlik,
-            h.Ad,
-            h.Soyad,
-            h.Telefon,
-            h.KanGrubu,
-            h.Alerjiler,
-            h.SigortaTuru
-        }).ToList();
-    }
-
-    private void DgvHastalar_SelectionChanged(object? sender, EventArgs e)
-    {
-        if (dgvHastalar.CurrentRow == null || dgvHastalar.CurrentRow.Cells["Id"].Value == null)
+        var idObj = viewHastalar.GetFocusedRowCellValue("Id");
+        if (idObj == null)
         {
             return;
         }
 
-        int id = Convert.ToInt32(dgvHastalar.CurrentRow.Cells["Id"].Value);
+        int id = Convert.ToInt32(idObj);
         var hasta = _tumHastalar.FirstOrDefault(h => h.Id == id);
         if (hasta == null)
         {
@@ -245,7 +197,7 @@ public class FrmHastalar : Form
         txtAd.Text = hasta.Ad;
         txtSoyad.Text = hasta.Soyad;
         txtTelefon.Text = hasta.Telefon;
-        dtpDogumTarihi.Value = hasta.DogumTarihi >= dtpDogumTarihi.MinDate ? hasta.DogumTarihi : DateTime.Today;
+        deDogumTarihi.DateTime = hasta.DogumTarihi > DateTime.MinValue ? hasta.DogumTarihi : DateTime.Today;
         cmbKanGrubu.SelectedItem = hasta.KanGrubu;
         cmbSigorta.SelectedItem = hasta.SigortaTuru;
         txtAlerjiler.Text = hasta.Alerjiler ?? string.Empty;
@@ -262,7 +214,7 @@ public class FrmHastalar : Form
                 Ad = txtAd.Text.Trim(),
                 Soyad = txtSoyad.Text.Trim(),
                 Telefon = txtTelefon.Text.Trim(),
-                DogumTarihi = dtpDogumTarihi.Value.Date,
+                DogumTarihi = deDogumTarihi.DateTime.Date,
                 KanGrubu = cmbKanGrubu.SelectedItem?.ToString() ?? "A Rh+",
                 SigortaTuru = cmbSigorta.SelectedItem?.ToString() ?? "SGK",
                 Alerjiler = string.IsNullOrWhiteSpace(txtAlerjiler.Text) ? null : txtAlerjiler.Text.Trim(),
@@ -270,7 +222,7 @@ public class FrmHastalar : Form
             };
 
             var sonuc = _hastaService.Ekle(hasta);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
@@ -281,7 +233,7 @@ public class FrmHastalar : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Doğrulama Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show(ex.Message, "Doğrulama Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -289,7 +241,7 @@ public class FrmHastalar : Form
     {
         if (!_seciliHastaId.HasValue)
         {
-            MessageBox.Show("Lütfen güncellemek için listeden bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("Lütfen güncellemek için listeden bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -302,7 +254,7 @@ public class FrmHastalar : Form
                 Ad = txtAd.Text.Trim(),
                 Soyad = txtSoyad.Text.Trim(),
                 Telefon = txtTelefon.Text.Trim(),
-                DogumTarihi = dtpDogumTarihi.Value.Date,
+                DogumTarihi = deDogumTarihi.DateTime.Date,
                 KanGrubu = cmbKanGrubu.SelectedItem?.ToString() ?? "A Rh+",
                 SigortaTuru = cmbSigorta.SelectedItem?.ToString() ?? "SGK",
                 Alerjiler = string.IsNullOrWhiteSpace(txtAlerjiler.Text) ? null : txtAlerjiler.Text.Trim(),
@@ -310,7 +262,7 @@ public class FrmHastalar : Form
             };
 
             var sonuc = _hastaService.Guncelle(hasta);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
@@ -320,7 +272,7 @@ public class FrmHastalar : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Doğrulama Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show(ex.Message, "Doğrulama Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -330,17 +282,17 @@ public class FrmHastalar : Form
         {
             if (!_seciliHastaId.HasValue)
             {
-                MessageBox.Show("Lütfen silmek için listeden bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen silmek için listeden bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (MessageBox.Show("Seçili hasta kaydını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (XtraMessageBox.Show("Seçili hasta kaydını silmek istediğinize emin misiniz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
                 return;
             }
 
             var sonuc = _hastaService.Sil(_seciliHastaId.Value);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
@@ -351,7 +303,7 @@ public class FrmHastalar : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Silme işlemi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Silme işlemi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -359,7 +311,7 @@ public class FrmHastalar : Form
     {
         if (!_seciliHastaId.HasValue)
         {
-            MessageBox.Show("Lütfen geçmiş özeti için bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("Lütfen geçmiş özeti için bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -380,7 +332,7 @@ public class FrmHastalar : Form
         }
         catch (Exception ex)
         {
-            txtAiOzet.Text = $"Hata: {ex.Message}";
+            XtraMessageBox.Show($"AI hasta özeti alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -391,16 +343,15 @@ public class FrmHastalar : Form
     private void FormuTemizle()
     {
         _seciliHastaId = null;
-        txtTc.Clear();
-        txtAd.Clear();
-        txtSoyad.Clear();
-        txtTelefon.Clear();
-        dtpDogumTarihi.Value = DateTime.Today.AddYears(-30);
+        txtTc.Text = string.Empty;
+        txtAd.Text = string.Empty;
+        txtSoyad.Text = string.Empty;
+        txtTelefon.Text = string.Empty;
+        deDogumTarihi.DateTime = DateTime.Today.AddYears(-30);
         cmbKanGrubu.SelectedIndex = 0;
         cmbSigorta.SelectedIndex = 0;
-        txtAlerjiler.Clear();
-        txtKronik.Clear();
-        txtAiOzet.Clear();
+        txtAlerjiler.Text = string.Empty;
+        txtKronik.Text = string.Empty;
+        txtAiOzet.Text = string.Empty;
     }
 }
-

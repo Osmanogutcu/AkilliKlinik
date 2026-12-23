@@ -1,31 +1,42 @@
+using System.Text.Json;
 using AkilliKlinik.Entities;
 using AkilliKlinik.Interfaces;
 using AkilliKlinik.Services;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 
 namespace AkilliKlinik.Forms;
 
-public class FrmRandevular : Form
+public class FrmRandevular : XtraForm
 {
     private readonly RandevuService _randevuService = new();
     private readonly HastaService _hastaService = new();
     private readonly DoktorService _doktorService = new();
     private readonly IKlinikAiService _aiService = new KlinikAiService();
 
-    private DataGridView dgvRandevular = null!;
-    private ComboBox cmbFiltreDoktor = null!;
-    private DateTimePicker dtpFiltreTarih = null!;
-    private CheckBox chkTarihFiltre = null!;
+    private GridControl gridRandevular = null!;
+    private GridView viewRandevular = null!;
+    private LookUpEdit lueFiltreDoktor = null!;
+    private ComboBoxEdit cmbFiltreDurum = null!;
+    private DateEdit deFiltreTarih = null!;
+    private CheckEdit chkTarihFiltre = null!;
+    private TextEdit txtDogalDilFiltre = null!;
+    private SimpleButton btnAiFiltrele = null!;
 
-    private ComboBox cmbHasta = null!;
-    private ComboBox cmbDoktor = null!;
-    private DateTimePicker dtpTarih = null!;
-    private ComboBox cmbSaat = null!;
-    private TextBox txtSikayet = null!;
-    private TextBox txtAiOneri = null!;
-    private Button btnAiOner = null!;
+    private LookUpEdit lueHasta = null!;
+    private LookUpEdit lueDoktor = null!;
+    private DateEdit deTarih = null!;
+    private ComboBoxEdit cmbSaat = null!;
+    private MemoEdit txtSikayet = null!;
+    private MemoEdit txtAiOneri = null!;
+    private SimpleButton btnAiOner = null!;
 
     private List<Hasta> _hastalar = new();
     private List<Doktor> _doktorlar = new();
+    private string? _aiBransFiltre;
+    private string? _aiDoktorAdFiltre;
 
     public FrmRandevular()
     {
@@ -35,175 +46,157 @@ public class FrmRandevular : Form
 
     private void InitializeLayout()
     {
-        BackColor = Color.FromArgb(242, 245, 249);
-        Font = new Font("Segoe UI", 9.5F);
+        Text = "Randevu İşlemleri";
 
-        var split = new SplitContainer
+        var split = new SplitContainerControl
         {
             Dock = DockStyle.Fill,
-            Orientation = Orientation.Vertical,
-            SplitterDistance = 580
+            Horizontal = true,
+            SplitterPosition = 680
         };
 
-        var pnlFiltre = new Panel
+        var pnlFiltre = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 82,
+            Height = 122,
             Padding = new Padding(6)
         };
 
-        var lblFDoktor = new Label { Text = "Doktor:", Location = new Point(6, 11), Size = new Size(55, 24) };
-        cmbFiltreDoktor = new ComboBox { Location = new Point(65, 8), Size = new Size(200, 26), DropDownStyle = ComboBoxStyle.DropDownList };
+        pnlFiltre.Controls.Add(new LabelControl { Text = "Doktor:", Location = new Point(8, 12) });
+        lueFiltreDoktor = new LookUpEdit { Location = new Point(58, 8), Size = new Size(175, 26) };
+        pnlFiltre.Controls.Add(lueFiltreDoktor);
 
-        chkTarihFiltre = new CheckBox { Text = "Tarih:", Location = new Point(275, 10), Size = new Size(65, 24) };
-        dtpFiltreTarih = new DateTimePicker { Location = new Point(342, 8), Size = new Size(125, 26), Format = DateTimePickerFormat.Short };
+        pnlFiltre.Controls.Add(new LabelControl { Text = "Durum:", Location = new Point(242, 12) });
+        cmbFiltreDurum = new ComboBoxEdit { Location = new Point(290, 8), Size = new Size(118, 26) };
+        cmbFiltreDurum.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        cmbFiltreDurum.Properties.Items.AddRange(new object[] { "Tümü", "Bekliyor", "Muayenede", "Tamamlandı", "İptal Edildi" });
+        cmbFiltreDurum.SelectedIndex = 0;
+        pnlFiltre.Controls.Add(cmbFiltreDurum);
 
-        var btnFiltrele = new Button
+        chkTarihFiltre = new CheckEdit { Text = "Tarih:", Location = new Point(416, 10), Size = new Size(60, 22) };
+        deFiltreTarih = new DateEdit { Location = new Point(478, 8), Size = new Size(105, 26), DateTime = DateTime.Today };
+        pnlFiltre.Controls.Add(chkTarihFiltre);
+        pnlFiltre.Controls.Add(deFiltreTarih);
+
+        var btnFiltrele = new SimpleButton { Text = "Filtrele", Location = new Point(590, 7), Size = new Size(78, 28) };
+        btnFiltrele.Click += (_, _) =>
         {
-            Text = "Filtrele",
-            Location = new Point(475, 7),
-            Size = new Size(85, 28),
-            BackColor = Color.FromArgb(41, 128, 185),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            _aiBransFiltre = null;
+            _aiDoktorAdFiltre = null;
+            RandevulariYukle();
         };
-        btnFiltrele.Click += (_, _) => RandevulariYukle();
+        pnlFiltre.Controls.Add(btnFiltrele);
 
-        var btnMuayeneyeAl = new Button
+        txtDogalDilFiltre = new TextEdit
         {
-            Text = "Muayeneye Al",
-            Location = new Point(6, 44),
-            Size = new Size(120, 30),
-            BackColor = Color.FromArgb(230, 126, 34),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
+            Location = new Point(8, 44),
+            Size = new Size(415, 28)
         };
+        txtDogalDilFiltre.Properties.NullValuePrompt = "AI doğal dil arama (ör: Bugün Kardiyoloji bekleyen randevular)...";
+        txtDogalDilFiltre.Properties.NullValuePromptShowForEmptyValue = true;
+        txtDogalDilFiltre.KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                BtnAiFiltrele_Click(s, EventArgs.Empty);
+            }
+        };
+        pnlFiltre.Controls.Add(txtDogalDilFiltre);
+
+        btnAiFiltrele = new SimpleButton { Text = "AI ile Filtrele", Location = new Point(430, 43), Size = new Size(125, 28) };
+        btnAiFiltrele.Click += BtnAiFiltrele_Click;
+        pnlFiltre.Controls.Add(btnAiFiltrele);
+
+        var btnSifirla = new SimpleButton { Text = "Sıfırla", Location = new Point(562, 43), Size = new Size(106, 28) };
+        btnSifirla.Click += (_, _) => FiltreyiSifirla();
+        pnlFiltre.Controls.Add(btnSifirla);
+
+        var btnMuayeneyeAl = new SimpleButton { Text = "Muayeneye Al", Location = new Point(8, 82), Size = new Size(125, 30) };
         btnMuayeneyeAl.Click += BtnMuayeneyeAl_Click;
 
-        var btnIptalEt = new Button
-        {
-            Text = "Randevu İptal Et",
-            Location = new Point(134, 44),
-            Size = new Size(130, 30),
-            BackColor = Color.FromArgb(192, 57, 43),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        var btnIptalEt = new SimpleButton { Text = "Randevu İptal Et", Location = new Point(140, 82), Size = new Size(135, 30) };
         btnIptalEt.Click += BtnIptalEt_Click;
 
-        pnlFiltre.Controls.AddRange(new Control[]
-        {
-            lblFDoktor, cmbFiltreDoktor, chkTarihFiltre, dtpFiltreTarih, btnFiltrele, btnMuayeneyeAl, btnIptalEt
-        });
+        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Location = new Point(282, 82), Size = new Size(140, 30) };
+        btnDisaAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridRandevular, "Randevu_Listesi", this);
 
-        dgvRandevular = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            MultiSelect = false,
-            BackgroundColor = Color.White
-        };
+        pnlFiltre.Controls.Add(btnMuayeneyeAl);
+        pnlFiltre.Controls.Add(btnIptalEt);
+        pnlFiltre.Controls.Add(btnDisaAktar);
 
-        split.Panel1.Controls.Add(dgvRandevular);
+        gridRandevular = new GridControl { Dock = DockStyle.Fill };
+        viewRandevular = new GridView(gridRandevular);
+        gridRandevular.MainView = viewRandevular;
+        viewRandevular.OptionsBehavior.Editable = false;
+        viewRandevular.OptionsFind.AlwaysVisible = true;
+        viewRandevular.OptionsView.ShowAutoFilterRow = true;
+        viewRandevular.OptionsView.ShowGroupPanel = true;
+        viewRandevular.OptionsView.ColumnAutoWidth = true;
+
+        split.Panel1.Controls.Add(gridRandevular);
         split.Panel1.Controls.Add(pnlFiltre);
 
-        var pnlSag = new Panel
+        var pnlSag = new XtraScrollableControl
         {
             Dock = DockStyle.Fill,
-            AutoScroll = true,
-            Padding = new Padding(12),
-            BackColor = Color.White
+            Padding = new Padding(12)
         };
 
-        var lblYeni = new Label
-        {
-            Text = "Yeni Randevu Oluştur",
-            Location = new Point(12, 10),
-            Size = new Size(360, 28),
-            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(26, 82, 118)
-        };
+        var lblYeni = new LabelControl { Text = "Yeni Randevu Oluştur", Location = new Point(12, 12) };
+        lblYeni.Appearance.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+        lblYeni.Appearance.ForeColor = Color.FromArgb(26, 82, 118);
         pnlSag.Controls.Add(lblYeni);
 
         int y = 46;
 
-        pnlSag.Controls.Add(new Label { Text = "Hasta:", Location = new Point(12, y + 3), Size = new Size(100, 24) });
-        cmbHasta = new ComboBox { Location = new Point(118, y), Size = new Size(255, 26), DropDownStyle = ComboBoxStyle.DropDownList };
-        pnlSag.Controls.Add(cmbHasta);
+        pnlSag.Controls.Add(new LabelControl { Text = "Hasta:", Location = new Point(12, y + 4) });
+        lueHasta = new LookUpEdit { Location = new Point(112, y), Size = new Size(265, 26) };
+        pnlSag.Controls.Add(lueHasta);
         y += 36;
 
-        pnlSag.Controls.Add(new Label { Text = "Doktor:", Location = new Point(12, y + 3), Size = new Size(100, 24) });
-        cmbDoktor = new ComboBox { Location = new Point(118, y), Size = new Size(255, 26), DropDownStyle = ComboBoxStyle.DropDownList };
-        pnlSag.Controls.Add(cmbDoktor);
+        pnlSag.Controls.Add(new LabelControl { Text = "Doktor:", Location = new Point(12, y + 4) });
+        lueDoktor = new LookUpEdit { Location = new Point(112, y), Size = new Size(265, 26) };
+        pnlSag.Controls.Add(lueDoktor);
         y += 36;
 
-        pnlSag.Controls.Add(new Label { Text = "Tarih:", Location = new Point(12, y + 3), Size = new Size(100, 24) });
-        dtpTarih = new DateTimePicker { Location = new Point(118, y), Size = new Size(140, 26), Format = DateTimePickerFormat.Short };
-        pnlSag.Controls.Add(dtpTarih);
+        pnlSag.Controls.Add(new LabelControl { Text = "Tarih / Saat:", Location = new Point(12, y + 4) });
+        deTarih = new DateEdit { Location = new Point(112, y), Size = new Size(145, 26), DateTime = DateTime.Today };
+        pnlSag.Controls.Add(deTarih);
 
-        cmbSaat = new ComboBox { Location = new Point(265, y), Size = new Size(108, 26), DropDownStyle = ComboBoxStyle.DropDownList };
+        cmbSaat = new ComboBoxEdit { Location = new Point(265, y), Size = new Size(112, 26) };
+        cmbSaat.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
         for (int saat = 9; saat < 17; saat++)
         {
-            cmbSaat.Items.Add($"{saat:00}:00");
-            cmbSaat.Items.Add($"{saat:00}:30");
+            cmbSaat.Properties.Items.Add($"{saat:00}:00");
+            cmbSaat.Properties.Items.Add($"{saat:00}:30");
         }
         cmbSaat.SelectedIndex = 0;
         pnlSag.Controls.Add(cmbSaat);
         y += 36;
 
-        pnlSag.Controls.Add(new Label { Text = "Şikayet:", Location = new Point(12, y + 3), Size = new Size(100, 24) });
-        txtSikayet = new TextBox { Location = new Point(118, y), Size = new Size(255, 65), Multiline = true, ScrollBars = ScrollBars.Vertical };
+        pnlSag.Controls.Add(new LabelControl { Text = "Şikayet:", Location = new Point(12, y + 4) });
+        txtSikayet = new MemoEdit { Location = new Point(112, y), Size = new Size(265, 70) };
         pnlSag.Controls.Add(txtSikayet);
-        y += 76;
+        y += 80;
 
-        var btnOlustur = new Button
-        {
-            Text = "Randevu Oluştur",
-            Location = new Point(12, y),
-            Size = new Size(175, 36),
-            BackColor = Color.FromArgb(39, 174, 96),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        var btnOlustur = new SimpleButton { Text = "Randevu Oluştur", Location = new Point(12, y), Size = new Size(178, 36) };
         btnOlustur.Click += BtnOlustur_Click;
 
-        btnAiOner = new Button
-        {
-            Text = "AI Poliklinik / Ön Tanı",
-            Location = new Point(195, y),
-            Size = new Size(178, 36),
-            BackColor = Color.FromArgb(142, 68, 173),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        btnAiOner = new SimpleButton { Text = "AI Poliklinik / Ön Tanı", Location = new Point(198, y), Size = new Size(179, 36) };
         btnAiOner.Click += BtnAiOner_Click;
 
         pnlSag.Controls.Add(btnOlustur);
         pnlSag.Controls.Add(btnAiOner);
         y += 46;
 
-        pnlSag.Controls.Add(new Label
-        {
-            Text = "Yapay Zeka Asistan Önerisi:",
-            Location = new Point(12, y),
-            Size = new Size(250, 22),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
-        });
-        y += 26;
+        var lblAi = new LabelControl { Text = "Yapay Zeka Asistan Önerisi:", Location = new Point(12, y) };
+        lblAi.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+        pnlSag.Controls.Add(lblAi);
+        y += 24;
 
-        txtAiOneri = new TextBox
-        {
-            Location = new Point(12, y),
-            Size = new Size(361, 180),
-            Multiline = true,
-            ReadOnly = true,
-            ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(248, 249, 250)
-        };
+        txtAiOneri = new MemoEdit { Location = new Point(12, y), Size = new Size(365, 190) };
+        txtAiOneri.Properties.ReadOnly = true;
         pnlSag.Controls.Add(txtAiOneri);
 
         split.Panel2.Controls.Add(pnlSag);
@@ -217,44 +210,110 @@ public class FrmRandevular : Form
             _hastalar = _hastaService.TumHastalariGetir();
             _doktorlar = _doktorService.TumDoktorlariGetir();
 
-            cmbHasta.DataSource = _hastalar.Select(h => new { h.Id, Ad = $"{h.TamAd} ({h.TCKimlik})" }).ToList();
-            cmbHasta.DisplayMember = "Ad";
-            cmbHasta.ValueMember = "Id";
+            lueHasta.Properties.DataSource = _hastalar.Select(h => new { h.Id, Ad = $"{h.TamAd} ({h.TCKimlik})" }).ToList();
+            lueHasta.Properties.DisplayMember = "Ad";
+            lueHasta.Properties.ValueMember = "Id";
+            lueHasta.Properties.Columns.Clear();
+            lueHasta.Properties.Columns.Add(new LookUpColumnInfo("Ad", "Hasta"));
+            if (_hastalar.Any())
+            {
+                lueHasta.EditValue = _hastalar[0].Id;
+            }
 
-            cmbDoktor.DataSource = _doktorlar.Select(d => new { d.Id, Ad = $"{d.Unvan} {d.TamAd} - {d.Brans}" }).ToList();
-            cmbDoktor.DisplayMember = "Ad";
-            cmbDoktor.ValueMember = "Id";
+            lueDoktor.Properties.DataSource = _doktorlar.Select(d => new { d.Id, Ad = $"{d.Unvan} {d.TamAd} - {d.Brans}" }).ToList();
+            lueDoktor.Properties.DisplayMember = "Ad";
+            lueDoktor.Properties.ValueMember = "Id";
+            lueDoktor.Properties.Columns.Clear();
+            lueDoktor.Properties.Columns.Add(new LookUpColumnInfo("Ad", "Doktor"));
+            if (_doktorlar.Any())
+            {
+                lueDoktor.EditValue = _doktorlar[0].Id;
+            }
 
             var filtreListe = new List<object> { new { Id = 0, Ad = "Tüm Doktorlar" } };
             filtreListe.AddRange(_doktorlar.Select(d => (object)new { d.Id, Ad = $"{d.Unvan} {d.TamAd}" }));
-            cmbFiltreDoktor.DataSource = filtreListe;
-            cmbFiltreDoktor.DisplayMember = "Ad";
-            cmbFiltreDoktor.ValueMember = "Id";
+            lueFiltreDoktor.Properties.DataSource = filtreListe;
+            lueFiltreDoktor.Properties.DisplayMember = "Ad";
+            lueFiltreDoktor.Properties.ValueMember = "Id";
+            lueFiltreDoktor.Properties.Columns.Clear();
+            lueFiltreDoktor.Properties.Columns.Add(new LookUpColumnInfo("Ad", "Doktor"));
+            lueFiltreDoktor.EditValue = 0;
 
             if (AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor && AuthService.AktifKullanici.DoktorId.HasValue)
             {
-                cmbFiltreDoktor.SelectedValue = AuthService.AktifKullanici.DoktorId.Value;
-                cmbFiltreDoktor.Enabled = false;
+                lueFiltreDoktor.EditValue = AuthService.AktifKullanici.DoktorId.Value;
+                lueFiltreDoktor.Enabled = false;
+                lueDoktor.EditValue = AuthService.AktifKullanici.DoktorId.Value;
             }
 
             RandevulariYukle();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private RandevuDurumu? SeciliFiltreDurumuGetir()
+    {
+        return cmbFiltreDurum.SelectedItem?.ToString() switch
+        {
+            "Bekliyor" => RandevuDurumu.Bekliyor,
+            "Muayenede" => RandevuDurumu.Muayenede,
+            "Tamamlandı" => RandevuDurumu.Tamamlandi,
+            "İptal Edildi" => RandevuDurumu.IptalEdildi,
+            _ => null
+        };
+    }
+
+    private void FiltreyiSifirla()
+    {
+        _aiBransFiltre = null;
+        _aiDoktorAdFiltre = null;
+        txtDogalDilFiltre.Text = string.Empty;
+        cmbFiltreDurum.SelectedIndex = 0;
+        chkTarihFiltre.Checked = false;
+
+        if (AuthService.AktifKullanici?.Rol == KullaniciRolu.Doktor && AuthService.AktifKullanici.DoktorId.HasValue)
+        {
+            lueFiltreDoktor.EditValue = AuthService.AktifKullanici.DoktorId.Value;
+        }
+        else
+        {
+            lueFiltreDoktor.EditValue = 0;
+        }
+
+        RandevulariYukle();
     }
 
     private void RandevulariYukle()
     {
         try
         {
-            int seciliDoktor = cmbFiltreDoktor.SelectedValue is int dId ? dId : 0;
+            int seciliDoktor = lueFiltreDoktor.EditValue is int dId ? dId : 0;
             int? doktorId = seciliDoktor > 0 ? seciliDoktor : null;
-            DateTime? tarih = chkTarihFiltre.Checked ? dtpFiltreTarih.Value.Date : null;
+            DateTime? tarih = chkTarihFiltre.Checked ? deFiltreTarih.DateTime.Date : null;
+            RandevuDurumu? durum = SeciliFiltreDurumuGetir();
 
-            var randevular = _randevuService.RandevulariFiltrele(doktorId, tarih);
-            dgvRandevular.DataSource = randevular.Select(r => new
+            var randevular = _randevuService.RandevulariFiltrele(doktorId, tarih, durum);
+
+            if (!string.IsNullOrWhiteSpace(_aiBransFiltre))
+            {
+                string arananBrans = _aiBransFiltre.Trim();
+                randevular = randevular
+                    .Where(r => r.Doktor != null && r.Doktor.Brans.Contains(arananBrans, StringComparison.CurrentCultureIgnoreCase))
+                    .ToList();
+            }
+
+            if (!string.IsNullOrWhiteSpace(_aiDoktorAdFiltre))
+            {
+                string arananDoktor = _aiDoktorAdFiltre.Trim();
+                randevular = randevular
+                    .Where(r => r.Doktor != null && ($"{r.Doktor.Unvan} {r.Doktor.TamAd}").Contains(arananDoktor, StringComparison.CurrentCultureIgnoreCase))
+                    .ToList();
+            }
+
+            gridRandevular.DataSource = randevular.Select(r => new
             {
                 r.Id,
                 Tarih = r.RandevuTarihi.ToString("dd.MM.yyyy HH:mm"),
@@ -262,52 +321,167 @@ public class FrmRandevular : Form
                 Doktor = r.Doktor != null ? $"{r.Doktor.Unvan} {r.Doktor.TamAd}" : string.Empty,
                 Brans = r.Doktor?.Brans ?? string.Empty,
                 r.Sikayet,
-                Durum = r.Durum.ToString()
+                Durum = RandevuService.DurumMetni(r.Durum)
             }).ToList();
+
+            GridUiHelper.GorunumuDuzenle(viewRandevular);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private async void BtnAiFiltrele_Click(object? sender, EventArgs e)
+    {
+        string cumle = txtDogalDilFiltre.Text.Trim();
+        if (string.IsNullOrWhiteSpace(cumle))
+        {
+            XtraMessageBox.Show("Lütfen doğal dille bir filtreleme ifadesi yazınız (ör: 'Yarın Kardiyoloji bekleyen randevular').", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        try
+        {
+            btnAiFiltrele.Enabled = false;
+            btnAiFiltrele.Text = "Analiz...";
+
+            string yanit = await _aiService.DogalDilFiltreIsteAsync(cumle);
+
+            int bas = yanit.IndexOf('{');
+            int son = yanit.LastIndexOf('}');
+            if (bas < 0 || son <= bas)
+            {
+                XtraMessageBox.Show(yanit, "Yapay Zeka Filtre Bilgisi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string jsonParca = yanit.Substring(bas, son - bas + 1);
+            using var doc = JsonDocument.Parse(jsonParca);
+            var root = doc.RootElement;
+
+            _aiBransFiltre = JsonStringOku(root, "brans");
+            _aiDoktorAdFiltre = null;
+
+            string? doktorAdi = JsonStringOku(root, "doktorAdi");
+            if (AuthService.AktifKullanici?.Rol != KullaniciRolu.Doktor)
+            {
+                if (!string.IsNullOrWhiteSpace(doktorAdi))
+                {
+                    var eslesenDoktor = _doktorlar.FirstOrDefault(d =>
+                        d.TamAd.Contains(doktorAdi, StringComparison.CurrentCultureIgnoreCase) ||
+                        $"{d.Unvan} {d.TamAd}".Contains(doktorAdi, StringComparison.CurrentCultureIgnoreCase));
+
+                    if (eslesenDoktor != null)
+                    {
+                        lueFiltreDoktor.EditValue = eslesenDoktor.Id;
+                    }
+                    else
+                    {
+                        lueFiltreDoktor.EditValue = 0;
+                        _aiDoktorAdFiltre = doktorAdi;
+                    }
+                }
+                else
+                {
+                    lueFiltreDoktor.EditValue = 0;
+                }
+            }
+
+            string? tarihMetni = JsonStringOku(root, "tarih");
+            if (!string.IsNullOrWhiteSpace(tarihMetni) && DateTime.TryParse(tarihMetni, out DateTime filtreTarihi))
+            {
+                chkTarihFiltre.Checked = true;
+                deFiltreTarih.DateTime = filtreTarihi.Date;
+            }
+            else
+            {
+                chkTarihFiltre.Checked = false;
+            }
+
+            string? durumMetni = JsonStringOku(root, "durum");
+            if (!string.IsNullOrWhiteSpace(durumMetni) && Enum.TryParse<RandevuDurumu>(durumMetni, true, out var durumEnum))
+            {
+                cmbFiltreDurum.SelectedItem = RandevuService.DurumMetni(durumEnum);
+            }
+            else
+            {
+                cmbFiltreDurum.SelectedIndex = 0;
+            }
+
+            RandevulariYukle();
+        }
+        catch (JsonException)
+        {
+            XtraMessageBox.Show("Yapay zeka yanıtı filtre formatına dönüştürülemedi. Lütfen ifadeyi daha açık yazarak tekrar deneyiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show($"AI doğal dil filtrelemesi sırasında hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            btnAiFiltrele.Enabled = true;
+            btnAiFiltrele.Text = "AI ile Filtrele";
+        }
+    }
+
+    private static string? JsonStringOku(JsonElement root, string alanAdi)
+    {
+        if (root.TryGetProperty(alanAdi, out var prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            string? deger = prop.GetString();
+            return string.IsNullOrWhiteSpace(deger) ? null : deger.Trim();
+        }
+
+        return null;
     }
 
     private void BtnOlustur_Click(object? sender, EventArgs e)
     {
         try
         {
-            if (!_hastalar.Any() || !_doktorlar.Any() || cmbHasta.SelectedValue == null || cmbDoktor.SelectedValue == null)
+            if (!_hastalar.Any() || !_doktorlar.Any() || lueHasta.EditValue == null || lueDoktor.EditValue == null)
             {
-                MessageBox.Show("Randevu oluşturmak için sistemde en az bir hasta ve doktor seçili olmalıdır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Randevu oluşturmak için sistemde en az bir hasta ve doktor seçili olmalıdır.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             string saatMetni = cmbSaat.SelectedItem?.ToString() ?? "09:00";
             var saatParcalari = saatMetni.Split(':');
-            DateTime randevuTarihi = dtpTarih.Value.Date
+            DateTime randevuTarihi = deTarih.DateTime.Date
                 .AddHours(int.Parse(saatParcalari[0]))
                 .AddMinutes(int.Parse(saatParcalari[1]));
 
             var randevu = new Randevu
             {
-                HastaId = Convert.ToInt32(cmbHasta.SelectedValue),
-                DoktorId = Convert.ToInt32(cmbDoktor.SelectedValue),
+                HastaId = Convert.ToInt32(lueHasta.EditValue),
+                DoktorId = Convert.ToInt32(lueDoktor.EditValue),
                 RandevuTarihi = randevuTarihi,
                 Sikayet = string.IsNullOrWhiteSpace(txtSikayet.Text) ? null : txtSikayet.Text.Trim()
             };
 
             var sonuc = _randevuService.RandevuOlustur(randevu);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Çakışma Uyarısı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Çakışma Uyarısı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (sonuc.Basarili)
             {
-                txtSikayet.Clear();
+                txtSikayet.Text = string.Empty;
                 RandevulariYukle();
+            }
+            else if (sonuc.OnerilenSaatler.Any())
+            {
+                string enYakinSaat = sonuc.OnerilenSaatler[0].ToString("HH:mm");
+                if (cmbSaat.Properties.Items.Contains(enYakinSaat))
+                {
+                    cmbSaat.SelectedItem = enYakinSaat;
+                }
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Randevu oluşturulurken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Randevu oluşturulurken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -315,21 +489,25 @@ public class FrmRandevular : Form
     {
         try
         {
-            if (dgvRandevular.CurrentRow == null || dgvRandevular.CurrentRow.Cells["Id"].Value == null)
+            var idObj = viewRandevular.GetFocusedRowCellValue("Id");
+            if (idObj == null)
             {
-                MessageBox.Show("Lütfen bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int id = Convert.ToInt32(dgvRandevular.CurrentRow.Cells["Id"].Value);
+            int id = Convert.ToInt32(idObj);
             var sonuc = _randevuService.DurumGuncelle(id, RandevuDurumu.Muayenede);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-            RandevulariYukle();
+            if (sonuc.Basarili)
+            {
+                RandevulariYukle();
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Randevu durumu güncellenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Randevu durumu güncellenirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -337,33 +515,42 @@ public class FrmRandevular : Form
     {
         try
         {
-            if (dgvRandevular.CurrentRow == null || dgvRandevular.CurrentRow.Cells["Id"].Value == null)
+            var idObj = viewRandevular.GetFocusedRowCellValue("Id");
+            if (idObj == null)
             {
-                MessageBox.Show("Lütfen iptal etmek için bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                XtraMessageBox.Show("Lütfen iptal etmek için bir randevu seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int id = Convert.ToInt32(dgvRandevular.CurrentRow.Cells["Id"].Value);
+            if (XtraMessageBox.Show("Seçili randevuyu iptal etmek istediğinize emin misiniz?", "Randevu İptal Onayı", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            int id = Convert.ToInt32(idObj);
             var sonuc = _randevuService.RandevuIptalEt(id);
-            MessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
+            XtraMessageBox.Show(sonuc.Mesaj, sonuc.Basarili ? "Bilgi" : "Uyarı", MessageBoxButtons.OK,
                 sonuc.Basarili ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-            RandevulariYukle();
+            if (sonuc.Basarili)
+            {
+                RandevulariYukle();
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Randevu iptal edilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show($"Randevu iptal edilirken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private async void BtnAiOner_Click(object? sender, EventArgs e)
     {
-        if (cmbHasta.SelectedValue == null)
+        if (lueHasta.EditValue == null)
         {
-            MessageBox.Show("Lütfen önce bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("Lütfen önce bir hasta seçiniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        int hastaId = Convert.ToInt32(cmbHasta.SelectedValue);
+        int hastaId = Convert.ToInt32(lueHasta.EditValue);
         var hasta = _hastalar.FirstOrDefault(h => h.Id == hastaId);
         if (hasta == null)
         {
@@ -384,7 +571,7 @@ public class FrmRandevular : Form
         }
         catch (Exception ex)
         {
-            txtAiOneri.Text = $"Hata: {ex.Message}";
+            XtraMessageBox.Show($"Yapay zeka önerisi alınırken hata oluştu: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -392,4 +579,3 @@ public class FrmRandevular : Form
         }
     }
 }
-
