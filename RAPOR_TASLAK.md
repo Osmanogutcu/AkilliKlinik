@@ -157,8 +157,10 @@ Sağlayıcı seçimi `appsettings.json` içindeki `AiSettings:Provider` anahtar�
 
 ## 8. Sonuç, GitHub Bilgileri ve Yapay Zeka Kullanım Beyanı
 
-### Sonuç
+### Sonuç ve Bilinen Tasarım Kısıtları
 Akıllı Klinik & Randevu / Reçete Asistanı; sağlam veri modeli, kapsüllenmiş doğrulama kuralları, çakışma ve alerji güvenlik mekanizmaları, tuzlanmış şifre güvenliği, kapsamlı denetim izi, modern DevExpress 26.1 Ribbon/Grid/Chart/XtraReport QR arayüzü ve 5 farklı Yapay Zeka karar destek yeteneği ile klinik süreçlerini uçtan uca destekleyen tam donanımlı bir masaüstü uygulamasına dönüşmüştür.
+
+- **Bilinen Tasarım Kısıtı (TPH & Benzersiz TC Kimlik):** `Hasta` ve `Doktor` sınıfları OOP kalıtımını (Table Per Hierarchy) göstermek amacıyla tek `Kisiler` tablosunda ve benzersiz `TCKimlik` indeksiyle tutulmaktadır; bu nedenle aynı TC Kimlik numarasıyla bir kişinin aynı anda hem doktor hem hasta olarak kaydedilmesi kasıtlı olarak kısıtlanmıştır.
 
 ### GitHub Bilgileri
 - **Depo Adresi:** `https://github.com/Osmanogutcu/AkilliKlinik`

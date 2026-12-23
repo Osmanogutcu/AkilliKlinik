@@ -45,7 +45,7 @@ AkilliKlinik/
 - **Arayüz & Raporlama:** **DevExpress WinForms 26.1** (`RibbonForm`, `XtraForm`, `GridControl`, `ChartControl`, `XtraTabControl`, `LookUpEdit`, `WXI` Skin) & **DevExpress XtraReport** (`ReceteReport`, `XRBarCode` QR Kod, PDF/XLSX Export)
 - **ORM & Veri Erişimi:** Entity Framework Core 10 (`Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Tools`)
 - **Veritabanı:** Microsoft SQL Server (`.\SQLEXPRESS` / Yerel SQL Server)
-- **Güvenlik:** `PBKDF2-SHA256` (100.000 iterasyon) + 16 byte rastgele salt (`PasswordHelper`), sabit zamanlı doğrulama (`CryptographicOperations.FixedTimeEquals`), 5 hatalı denemede geçici hesap kilidi ve AI isteklerinde KVKK hasta kimlik maskelemesi
+- **Güvenlik:** `PBKDF2-SHA256` (100.000 iterasyon) + 16 byte rastgele salt (`PasswordHelper`), sabit zamanlı doğrulama (`CryptographicOperations.FixedTimeEquals`), 5 hatalı denemede geçici hesap kilidi ve AI isteklerinde KVKK kısmi maskeleme
 - **Yapılandırma:** `Microsoft.Extensions.Configuration.Json`
 - **Yapay Zeka Entegrasyonu:** Yerel **Ollama** (`phi3.5`) veya **Google Gemini API** (`gemini-2.5-flash`)
 
