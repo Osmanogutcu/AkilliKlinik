@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AkilliKlinik.Data;
 using AkilliKlinik.Entities;
 using AkilliKlinik.Interfaces;
@@ -170,12 +171,27 @@ public class KlinikAiService : IKlinikAiService
 
     private async Task<string> IstekGonderAsync(string prompt)
     {
+        string maskeliPrompt = KisiselVerileriMaskele(prompt);
+
         if (string.Equals(_provider, "Gemini", StringComparison.OrdinalIgnoreCase))
         {
-            return await GeminiIstekGonderAsync(prompt);
+            return await GeminiIstekGonderAsync(maskeliPrompt);
         }
 
-        return await OllamaIstekGonderAsync(prompt);
+        return await OllamaIstekGonderAsync(maskeliPrompt);
+    }
+
+    private static string KisiselVerileriMaskele(string metin)
+    {
+        if (string.IsNullOrEmpty(metin))
+        {
+            return metin;
+        }
+
+        string sonuc = Regex.Replace(metin, @"\b[1-9]\d{10}\b", "[TC-MASKELİ]");
+        sonuc = Regex.Replace(sonuc, @"(?:\+90|0)?\s*5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b", "[TEL-MASKELİ]");
+        sonuc = Regex.Replace(sonuc, @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", "[EPOSTA-MASKELİ]");
+        return sonuc;
     }
 
     private async Task<string> OllamaIstekGonderAsync(string prompt)

@@ -13,7 +13,7 @@ public class MuayeneReceteService
         ["penisilin"] = new[] { "penisilin", "amoksisilin", "ampisilin", "klavulanat", "augmentin", "amoklavin", "piperasilin" },
         ["aspirin"] = new[] { "aspirin", "asetilsalisilik", "salisilat", "coraspin", "ecopirin" },
         ["ibuprofen"] = new[] { "ibuprofen", "nurofen", "advil", "dolven" },
-        ["nsaii"] = new[] { "nsaii", "nsaid", "ibuprofen", "nurofen", "naproksen", "diklofenak", "ketoprofen", "flurbiprofen", "deksketoprofen", "majezik", "arveles" },
+        ["nsaii"] = new[] { "nsaii", "nsaid", "aspirin", "asetilsalisilik", "salisilat", "coraspin", "ecopirin", "ibuprofen", "nurofen", "naproksen", "diklofenak", "ketoprofen", "flurbiprofen", "deksketoprofen", "majezik", "arveles" },
         ["sefalosporin"] = new[] { "sefalosporin", "sefuroksim", "seftriakson", "sefaleksin", "sefiksim", "sefaklor" },
         ["sulfonamid"] = new[] { "sulfonamid", "sulfa", "sulfametoksazol", "trimetoprim", "bactrim" },
         ["parasetamol"] = new[] { "parasetamol", "asetaminofen", "parol", "tylol" }

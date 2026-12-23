@@ -74,12 +74,28 @@ public class AuthService
             return false;
         }
 
+        string temizAd = adminKullaniciAdi.Trim();
+        if (_girisDenemeleri.TryGetValue(temizAd, out var durum)
+            && durum.KilitBitis.HasValue
+            && durum.KilitBitis.Value > DateTime.Now)
+        {
+            return false;
+        }
+
         using var context = new AppDbContext();
         var admin = context.Kullanicilar
             .AsNoTracking()
-            .FirstOrDefault(k => k.KullaniciAdi == adminKullaniciAdi.Trim() && k.Rol == KullaniciRolu.Admin);
+            .FirstOrDefault(k => k.KullaniciAdi == temizAd && k.Rol == KullaniciRolu.Admin);
 
-        return admin != null && PasswordHelper.VerifyPassword(adminSifre, admin.Sifre);
+        if (admin == null || !PasswordHelper.VerifyPassword(adminSifre, admin.Sifre))
+        {
+            BasarisizDenemeKaydet(temizAd);
+            _auditLogService.LogKaydet("Başarısız Admin Onayı", $"'{temizAd}' için başarısız Admin kayıt onayı denemesi yapıldı.");
+            return false;
+        }
+
+        _girisDenemeleri.TryRemove(temizAd, out _);
+        return true;
     }
 
     private static void BasarisizDenemeKaydet(string kullaniciAdi)

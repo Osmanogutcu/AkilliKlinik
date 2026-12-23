@@ -88,6 +88,10 @@ public class RandevuService
 
             return (true, "Randevu başarıyla oluşturuldu.", new List<DateTime>());
         }
+        catch (Microsoft.Data.SqlClient.SqlException sqlEx) when (sqlEx.Number == 1205)
+        {
+            return (false, "Aynı saat dilimi için eşzamanlı bir randevu işlemi algılandı. Lütfen saat uygunluğunu kontrol ederek tekrar deneyiniz.", new List<DateTime>());
+        }
         catch (Exception ex)
         {
             return (false, $"Randevu oluşturulurken hata oluştu: {ex.Message}", new List<DateTime>());
@@ -124,8 +128,14 @@ public class RandevuService
         DateTime mesaiBaslangic = hedefTarih.Date.AddHours(9);
         DateTime mesaiBitis = hedefTarih.Date.AddHours(17);
 
+        DateTime enErkenGecerliSaat = DateTime.Now.AddMinutes(-5);
         for (DateTime slot = mesaiBaslangic; slot < mesaiBitis; slot = slot.AddMinutes(30))
         {
+            if (slot < enErkenGecerliSaat)
+            {
+                continue;
+            }
+
             bool dolu = aktifRandevular.Any(r => Math.Abs((r.RandevuTarihi - slot).TotalMinutes) < 30);
             if (!dolu)
             {
@@ -164,6 +174,11 @@ public class RandevuService
             if (randevu.Durum == RandevuDurumu.IptalEdildi && yeniDurum != RandevuDurumu.IptalEdildi)
             {
                 return (false, "İptal edilmiş bir randevu muayeneye alınamaz. Lütfen yeni bir randevu oluşturunuz.");
+            }
+
+            if (yeniDurum == RandevuDurumu.Muayenede && randevu.RandevuTarihi.Date > DateTime.Today)
+            {
+                return (false, "Gelecek tarihli bir randevu muayeneye alınamaz.");
             }
 
             if (randevu.Durum == yeniDurum)
