@@ -472,6 +472,12 @@ public class FrmMuayeneRecete : XtraForm
                 return;
             }
 
+            if (string.IsNullOrWhiteSpace(txtDoz.Text) || string.IsNullOrWhiteSpace(txtKullanim.Text))
+            {
+                XtraMessageBox.Show("Doz ve kullanım şekli alanları boş bırakılamaz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             int ilacId = Convert.ToInt32(lueIlac.EditValue);
             if (_secilenDetaylar.Any(d => d.IlacId == ilacId))
             {
@@ -569,8 +575,9 @@ public class FrmMuayeneRecete : XtraForm
             if (_seciliRandevu.Hasta != null && _secilenDetaylar.Any())
             {
                 var seciliIlaclar = _secilenDetaylar
-                    .Where(d => d.Ilac != null)
-                    .Select(d => d.Ilac!)
+                    .Select(d => d.Ilac ?? _tumIlaclar.FirstOrDefault(i => i.Id == d.IlacId))
+                    .Where(i => i != null)
+                    .Select(i => i!)
                     .ToList();
 
                 string sonAlerjiUyarisi = _muayeneReceteService.AlerjiKontroluYap(_seciliRandevu.Hasta, seciliIlaclar);

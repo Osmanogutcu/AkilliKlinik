@@ -170,6 +170,11 @@ public class MuayeneReceteService
 
             if (receteDetaylari != null && receteDetaylari.Any())
             {
+                if (receteDetaylari.Any(d => string.IsNullOrWhiteSpace(d.Doz) || string.IsNullOrWhiteSpace(d.KullanimSekli) || d.Adet < 1 || d.SureGun < 1))
+                {
+                    return (false, "Reçetedeki tüm ilaçlar için doz, kullanım şekli, adet (>=1) ve süre (>=1 gün) bilgileri eksiksiz olmalıdır.", null);
+                }
+
                 string receteKodu = BenzersizReceteKoduUret(context);
 
                 olusturulanRecete = new Recete
@@ -185,10 +190,15 @@ public class MuayeneReceteService
 
                 foreach (var detay in receteDetaylari)
                 {
-                    detay.ReceteId = olusturulanRecete.Id;
-                    detay.Recete = null;
-                    detay.Ilac = null;
-                    context.ReceteDetaylari.Add(detay);
+                    context.ReceteDetaylari.Add(new ReceteDetay
+                    {
+                        ReceteId = olusturulanRecete.Id,
+                        IlacId = detay.IlacId,
+                        Doz = detay.Doz.Trim(),
+                        KullanimSekli = detay.KullanimSekli.Trim(),
+                        Adet = detay.Adet,
+                        SureGun = detay.SureGun
+                    });
                 }
 
                 context.SaveChanges();

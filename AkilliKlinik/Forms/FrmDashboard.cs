@@ -172,7 +172,7 @@ public class FrmDashboard : XtraForm
 
             lblToplamHasta.Text = hastalar.Count.ToString();
             lblToplamDoktor.Text = doktorlar.Count.ToString();
-            lblBugunkuRandevu.Text = bugunkuRandevular.Count.ToString();
+            lblBugunkuRandevu.Text = bugunkuRandevular.Count(r => r.Durum != RandevuDurumu.IptalEdildi).ToString();
             lblBekleyenRandevu.Text = bekleyenler.Count.ToString();
 
             gridBugunkuRandevular.DataSource = bugunkuRandevular.Select(r => new

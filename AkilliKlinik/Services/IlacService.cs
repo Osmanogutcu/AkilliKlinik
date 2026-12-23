@@ -68,6 +68,11 @@ public class IlacService
             ilac.EtkenMadde = ilac.EtkenMadde.Trim();
 
             using var context = new AppDbContext();
+            if (context.ReceteDetaylari.Any(rd => rd.IlacId == ilac.Id))
+            {
+                return (false, "Reçetelerde kullanılmış bir ilacın bilgileri geçmiş reçete doğruluğunu korumak için değiştirilemez. Yeni formülasyon için yeni ilaç kaydı ekleyiniz.");
+            }
+
             if (context.Ilaclar.Any(i => i.Barkod == ilac.Barkod && i.Id != ilac.Id))
             {
                 return (false, "Bu barkod numarası başka bir ilaç kaydında kullanılmaktadır.");
