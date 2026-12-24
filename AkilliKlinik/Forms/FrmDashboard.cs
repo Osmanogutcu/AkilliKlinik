@@ -87,9 +87,12 @@ public class FrmDashboard : XtraForm
         var lblListeBaslik = new LabelControl
         {
             Text = $"Bugünkü Randevular ({DateTime.Today:dd.MM.yyyy})",
-            Location = new Point(4, 8)
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None
         };
         lblListeBaslik.Appearance.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+        lblListeBaslik.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblListeBaslik.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
 
         var btnYenile = new SimpleButton
         {
@@ -107,9 +110,9 @@ public class FrmDashboard : XtraForm
         };
         btnKisiOzeti.Click += BtnKisiOzeti_Click;
 
-        pnlBaslik.Controls.Add(btnYenile);
-        pnlBaslik.Controls.Add(btnKisiOzeti);
         pnlBaslik.Controls.Add(lblListeBaslik);
+        pnlBaslik.Controls.Add(btnKisiOzeti);
+        pnlBaslik.Controls.Add(btnYenile);
 
         gridBugunkuRandevular = new GridControl { Dock = DockStyle.Fill };
         viewBugunkuRandevular = new GridView(gridBugunkuRandevular);

@@ -39,18 +39,25 @@ public class FrmIlaclar : XtraForm
         var pnlSolUst = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 42,
-            Padding = new Padding(6)
+            Height = 44,
+            Padding = new Padding(8, 6, 8, 6)
         };
 
-        var lblListe = new LabelControl { Text = "Kayıtlı İlaç Kataloğu (Alerji Kontrolü Etken Madde Bazlı Çalışır)", Location = new Point(8, 12) };
+        var lblListe = new LabelControl
+        {
+            Text = "Kayıtlı İlaç Kataloğu",
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None
+        };
         lblListe.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+        lblListe.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblListe.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
 
-        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Dock = DockStyle.Right, Width = 135 };
+        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Dock = DockStyle.Right, Width = 145 };
         btnDisaAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridIlaclar, "Ilac_Listesi", this);
 
-        pnlSolUst.Controls.Add(btnDisaAktar);
         pnlSolUst.Controls.Add(lblListe);
+        pnlSolUst.Controls.Add(btnDisaAktar);
 
         gridIlaclar = new GridControl { Dock = DockStyle.Fill };
         viewIlaclar = new GridView(gridIlaclar);

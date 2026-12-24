@@ -94,14 +94,21 @@ public class FrmMuayeneRecete : XtraForm
             SplitterPosition = 410
         };
 
-        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 42, Padding = new Padding(6) };
-        var lblSolBaslik = new LabelControl { Text = "Bekleyen / Muayenedeki Randevular", Location = new Point(8, 12) };
+        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 44, Padding = new Padding(8, 6, 8, 6) };
+        var lblSolBaslik = new LabelControl
+        {
+            Text = "Aktif Randevular",
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None
+        };
         lblSolBaslik.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+        lblSolBaslik.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblSolBaslik.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
 
-        var btnYenile = new SimpleButton { Text = "Yenile", Dock = DockStyle.Right, Width = 80 };
+        var btnYenile = new SimpleButton { Text = "Yenile", Dock = DockStyle.Right, Width = 85 };
         btnYenile.Click += (_, _) => RandevulariYukle();
-        pnlSolUst.Controls.Add(btnYenile);
         pnlSolUst.Controls.Add(lblSolBaslik);
+        pnlSolUst.Controls.Add(btnYenile);
 
         gridAktifRandevular = new GridControl { Dock = DockStyle.Fill };
         viewAktifRandevular = new GridView(gridAktifRandevular);
@@ -239,12 +246,15 @@ public class FrmMuayeneRecete : XtraForm
         var lblAiUyari = new LabelControl
         {
             Text = "Not: Yapay zeka çıktıları yalnızca hekim değerlendirmesine yardımcı bilgilendirme amaçlıdır; kesin tıbbi tanı/reçete onayı yerine geçmez.",
-            Location = new Point(12, y)
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Location = new Point(12, y),
+            Size = new Size(650, 30)
         };
         lblAiUyari.Appearance.Font = new Font("Segoe UI", 8F, FontStyle.Italic);
         lblAiUyari.Appearance.ForeColor = Color.DimGray;
+        lblAiUyari.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         pnlSag.Controls.Add(lblAiUyari);
-        y += 20;
+        y += 32;
 
         txtAiSonuc = new MemoEdit { Location = new Point(12, y), Size = new Size(650, 120) };
         txtAiSonuc.Properties.ReadOnly = true;
@@ -265,36 +275,39 @@ public class FrmMuayeneRecete : XtraForm
 
         var lblBaslik = new LabelControl
         {
-            Text = "Kayıtlı E-Reçeteler (İstediğiniz reçeteyi seçip QR kodlu önizleme veya PDF çıktısı alabilirsiniz)",
-            Location = new Point(10, 14)
+            Text = "Kayıtlı E-Reçeteler",
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None
         };
         lblBaslik.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+        lblBaslik.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblBaslik.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
 
-        var btnYenile = new SimpleButton { Text = "Yenile", Dock = DockStyle.Right, Width = 95 };
+        var btnYenile = new SimpleButton { Text = "Yenile", Dock = DockStyle.Right, Width = 90 };
         btnYenile.Click += (_, _) => GecmisReceteleriYukle();
 
-        var btnTabloAktar = new SimpleButton { Text = "Listeyi Excel Aktar", Dock = DockStyle.Right, Width = 140 };
+        var btnTabloAktar = new SimpleButton { Text = "Excel / PDF", Dock = DockStyle.Right, Width = 115 };
         btnTabloAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridGecmisReceteler, "Gecmis_Receteler", this);
 
-        var btnArsivPdf = new SimpleButton { Text = "Seçili Reçeteyi PDF Kaydet", Dock = DockStyle.Right, Width = 185 };
+        var btnArsivPdf = new SimpleButton { Text = "PDF Kaydet", Dock = DockStyle.Right, Width = 115 };
         btnArsivPdf.Click += (_, _) =>
         {
             var idObj = viewGecmisReceteler.GetFocusedRowCellValue("Id");
             RecetePdfKaydet(idObj != null ? Convert.ToInt32(idObj) : null);
         };
 
-        var btnArsivOnizle = new SimpleButton { Text = "Seçili Reçeteyi Önizle (QR)", Dock = DockStyle.Right, Width = 190 };
+        var btnArsivOnizle = new SimpleButton { Text = "Önizle (QR)", Dock = DockStyle.Right, Width = 120 };
         btnArsivOnizle.Click += (_, _) =>
         {
             var idObj = viewGecmisReceteler.GetFocusedRowCellValue("Id");
             ReceteOnizle(idObj != null ? Convert.ToInt32(idObj) : null);
         };
 
-        pnlUst.Controls.Add(btnYenile);
-        pnlUst.Controls.Add(btnTabloAktar);
-        pnlUst.Controls.Add(btnArsivPdf);
-        pnlUst.Controls.Add(btnArsivOnizle);
         pnlUst.Controls.Add(lblBaslik);
+        pnlUst.Controls.Add(btnArsivOnizle);
+        pnlUst.Controls.Add(btnArsivPdf);
+        pnlUst.Controls.Add(btnTabloAktar);
+        pnlUst.Controls.Add(btnYenile);
 
         gridGecmisReceteler = new GridControl { Dock = DockStyle.Fill };
         viewGecmisReceteler = new GridView(gridGecmisReceteler);

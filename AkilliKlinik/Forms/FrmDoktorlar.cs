@@ -42,13 +42,20 @@ public class FrmDoktorlar : XtraForm
             SplitterPosition = 620
         };
 
-        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 42, Padding = new Padding(6) };
-        var lblListe = new LabelControl { Text = "Klinik Hekim Kadrosu", Location = new Point(8, 12) };
+        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 44, Padding = new Padding(8, 6, 8, 6) };
+        var lblListe = new LabelControl
+        {
+            Text = "Klinik Hekim Kadrosu",
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None
+        };
         lblListe.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Dock = DockStyle.Right, Width = 135 };
+        lblListe.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblListe.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
+        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Dock = DockStyle.Right, Width = 145 };
         btnDisaAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridDoktorlar, "Doktor_Listesi", this);
-        pnlSolUst.Controls.Add(btnDisaAktar);
         pnlSolUst.Controls.Add(lblListe);
+        pnlSolUst.Controls.Add(btnDisaAktar);
 
         gridDoktorlar = new GridControl { Dock = DockStyle.Fill };
         viewDoktorlar = new GridView(gridDoktorlar);
@@ -116,10 +123,13 @@ public class FrmDoktorlar : XtraForm
             var lblYetkiBilgi = new LabelControl
             {
                 Text = "Bilgi: Doktor ekleme/güncelleme/silme yetkisi yalnızca Admin rolüne aittir.",
-                Location = new Point(12, y + 44)
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Location = new Point(12, y + 44),
+                Size = new Size(375, 34)
             };
             lblYetkiBilgi.Appearance.Font = new Font("Segoe UI", 8.25F);
             lblYetkiBilgi.Appearance.ForeColor = Color.DimGray;
+            lblYetkiBilgi.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
             pnlSag.Controls.Add(lblYetkiBilgi);
         }
 

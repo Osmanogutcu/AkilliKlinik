@@ -69,11 +69,13 @@ public class FrmLogin : XtraForm
         {
             Text = string.Empty,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Location = new Point(40, 160),
-            Size = new Size(355, 34)
+            Location = new Point(24, 156),
+            Size = new Size(392, 44)
         };
         lblDurum.Appearance.ForeColor = Color.Firebrick;
         lblDurum.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+        lblDurum.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblDurum.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
 
         btnGiris = new SimpleButton
         {

@@ -204,12 +204,15 @@ public class FrmRandevular : XtraForm
         var lblAiUyari = new LabelControl
         {
             Text = "Not: AI çıktıları yalnızca hekim değerlendirmesine yardımcı bilgilendirme amaçlıdır.",
-            Location = new Point(12, y)
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Location = new Point(12, y),
+            Size = new Size(365, 30)
         };
         lblAiUyari.Appearance.Font = new Font("Segoe UI", 8F, FontStyle.Italic);
         lblAiUyari.Appearance.ForeColor = Color.DimGray;
+        lblAiUyari.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         pnlSag.Controls.Add(lblAiUyari);
-        y += 20;
+        y += 32;
 
         txtAiOneri = new MemoEdit { Location = new Point(12, y), Size = new Size(365, 175) };
         txtAiOneri.Properties.ReadOnly = true;

@@ -19,6 +19,8 @@ public partial class DXWinRibbonForm1 : RibbonForm
     private BarStaticItem lblKullaniciDurum = null!;
     private BarStaticItem lblSayfaDurum = null!;
 
+    private RibbonPageGroup grpYonetim = null!;
+
     private BarButtonItem btnDashboard = null!;
     private BarButtonItem btnHastalar = null!;
     private BarButtonItem btnDoktorlar = null!;
@@ -57,10 +59,10 @@ public partial class DXWinRibbonForm1 : RibbonForm
         var pageKlinik = new RibbonPage("Klinik Yönetimi");
         var grpGenel = new RibbonPageGroup("Genel");
         var grpModuller = new RibbonPageGroup("Klinik Modülleri");
-        var grpYonetim = new RibbonPageGroup("Yönetim & Rapor");
+        grpYonetim = new RibbonPageGroup("Yönetim && Rapor");
         var grpOturum = new RibbonPageGroup("Oturum");
 
-        btnDashboard = ButonOlustur("Dashboard & Grafikler");
+        btnDashboard = ButonOlustur("Dashboard && Grafikler");
         btnDashboard.ItemClick += (_, _) => FormAc(new FrmDashboard(), "Klinik Özet Paneli & Grafikler");
 
         btnHastalar = ButonOlustur("Hasta Yönetimi");
@@ -72,7 +74,7 @@ public partial class DXWinRibbonForm1 : RibbonForm
         btnRandevular = ButonOlustur("Randevu İşlemleri");
         btnRandevular.ItemClick += (_, _) => FormAc(new FrmRandevular(), "Randevu İşlemleri");
 
-        btnMuayeneRecete = ButonOlustur("Muayene & Reçete");
+        btnMuayeneRecete = ButonOlustur("Muayene && Reçete");
         btnMuayeneRecete.ItemClick += (_, _) => FormAc(new FrmMuayeneRecete(), "Muayene & Reçete");
 
         btnIlaclar = ButonOlustur("İlaç Tanımları");
@@ -164,6 +166,7 @@ public partial class DXWinRibbonForm1 : RibbonForm
         switch (kullanici.Rol)
         {
             case KullaniciRolu.Admin:
+                grpYonetim.Text = "Yönetim && Rapor";
                 btnDashboard.Visibility = BarItemVisibility.Always;
                 btnHastalar.Visibility = BarItemVisibility.Always;
                 btnDoktorlar.Visibility = BarItemVisibility.Always;
@@ -188,6 +191,7 @@ public partial class DXWinRibbonForm1 : RibbonForm
                 break;
 
             case KullaniciRolu.Doktor:
+                grpYonetim.Text = "Rapor";
                 btnDashboard.Visibility = BarItemVisibility.Always;
                 btnHastalar.Visibility = BarItemVisibility.Never;
                 btnDoktorlar.Visibility = BarItemVisibility.Never;

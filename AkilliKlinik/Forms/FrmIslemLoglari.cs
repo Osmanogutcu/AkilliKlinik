@@ -31,9 +31,12 @@ public class FrmIslemLoglari : XtraForm
         var lblBaslik = new LabelControl
         {
             Text = "Sistem İşlem Kayıtları",
-            Location = new Point(10, 12)
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None
         };
         lblBaslik.Appearance.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+        lblBaslik.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblBaslik.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
 
         var btnYenile = new SimpleButton
         {
@@ -47,13 +50,13 @@ public class FrmIslemLoglari : XtraForm
         {
             Text = "Excel / PDF Aktar",
             Dock = DockStyle.Right,
-            Width = 140
+            Width = 145
         };
         btnDisaAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridLoglar, "Islem_Loglari", this);
 
-        pnlUst.Controls.Add(btnYenile);
-        pnlUst.Controls.Add(btnDisaAktar);
         pnlUst.Controls.Add(lblBaslik);
+        pnlUst.Controls.Add(btnDisaAktar);
+        pnlUst.Controls.Add(btnYenile);
 
         gridLoglar = new GridControl { Dock = DockStyle.Fill };
         viewLoglar = new GridView(gridLoglar);

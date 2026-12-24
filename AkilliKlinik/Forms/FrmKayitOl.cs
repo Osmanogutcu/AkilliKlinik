@@ -34,7 +34,7 @@ public class FrmKayitOl : XtraForm
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(440, 460);
+        ClientSize = new Size(440, 478);
 
         var lblBaslik = new LabelControl
         {
@@ -97,13 +97,15 @@ public class FrmKayitOl : XtraForm
         {
             Text = string.Empty,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Location = new Point(30, y),
-            Size = new Size(370, 30)
+            Location = new Point(24, y),
+            Size = new Size(392, 42)
         };
         lblDurum.Appearance.ForeColor = Color.Firebrick;
         lblDurum.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+        lblDurum.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblDurum.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         Controls.Add(lblDurum);
-        y += 38;
+        y += 48;
 
         var btnKayitOl = new SimpleButton
         {

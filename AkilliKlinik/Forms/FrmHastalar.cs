@@ -49,13 +49,20 @@ public class FrmHastalar : XtraForm
             SplitterPosition = 620
         };
 
-        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 42, Padding = new Padding(6) };
-        var lblListe = new LabelControl { Text = "Kayıtlı Hastalar", Location = new Point(8, 12) };
+        var pnlSolUst = new PanelControl { Dock = DockStyle.Top, Height = 44, Padding = new Padding(8, 6, 8, 6) };
+        var lblListe = new LabelControl
+        {
+            Text = "Kayıtlı Hastalar",
+            Dock = DockStyle.Fill,
+            AutoSizeMode = LabelAutoSizeMode.None
+        };
         lblListe.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Dock = DockStyle.Right, Width = 135 };
+        lblListe.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        lblListe.Appearance.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
+        var btnDisaAktar = new SimpleButton { Text = "Excel / PDF Aktar", Dock = DockStyle.Right, Width = 145 };
         btnDisaAktar.Click += (_, _) => GridUiHelper.TabloDisaAktar(gridHastalar, "Hasta_Listesi", this);
-        pnlSolUst.Controls.Add(btnDisaAktar);
         pnlSolUst.Controls.Add(lblListe);
+        pnlSolUst.Controls.Add(btnDisaAktar);
 
         gridHastalar = new GridControl { Dock = DockStyle.Fill };
         viewHastalar = new GridView(gridHastalar);
@@ -135,12 +142,15 @@ public class FrmHastalar : XtraForm
         var lblAiUyari = new LabelControl
         {
             Text = "Not: AI çıktıları yalnızca hekim değerlendirmesine yardımcı bilgilendirme amaçlıdır.",
-            Location = new Point(12, y)
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Location = new Point(12, y),
+            Size = new Size(375, 30)
         };
         lblAiUyari.Appearance.Font = new Font("Segoe UI", 8F, FontStyle.Italic);
         lblAiUyari.Appearance.ForeColor = Color.DimGray;
+        lblAiUyari.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         pnlSag.Controls.Add(lblAiUyari);
-        y += 20;
+        y += 32;
 
         txtAiOzet = new MemoEdit
         {
